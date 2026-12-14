@@ -1197,6 +1197,28 @@ tr.highlight-total {
 
 <div class="toast hidden" id="toastBox"></div>
 
+<!-- POWER BI OPEN & REFRESH GUIDE MODAL -->
+<div class="modal hidden" id="pbiGuideModal">
+  <div class="box">
+    <div class="boxhead">
+      <h2 style="margin:0; font-size:16px;">⚡ Power BI Project (.pbip) Downloaded!</h2>
+      <button class="close" id="closePbiModalBtn">×</button>
+    </div>
+    <p style="font-size:12px; color:var(--muted); margin:10px 0 12px; line-height:1.5;">
+      Your 4-page dashboard project (with all <b id="pbiLeadCountLbl">5,000</b> filtered leads embedded) is ready. Follow these 3 steps in Power BI Desktop:
+    </p>
+    <div style="background:rgba(37,135,255,0.1); border:1px solid var(--line); border-radius:8px; padding:12px 14px; font-size:11.5px; line-height:1.7;">
+      <div><b>Step 1:</b> Right-click the ZIP → <b>Extract All…</b> into a folder.</div>
+      <div><b>Step 2:</b> Double-click <b>DV_Analytics_Dashboard.pbip</b> to open in Power BI Desktop.</div>
+      <div style="color:var(--orange);"><b>Step 3 (Important — Fixes Blank Visuals):</b> Click <b>Home → Refresh</b> once! <span style="color:var(--muted);">(Power BI opens cache-less .pbip projects empty until you click Refresh once.)</span></div>
+      <div><b>Step 4:</b> Click <b>File → Save As → .pbix</b> to save your complete dashboard with data cached inside!</div>
+    </div>
+    <div style="margin-top:14px; text-align:right;">
+      <button class="upload" id="okPbiModalBtn">Got It</button>
+    </div>
+  </div>
+</div>
+
 <!-- EXPORT PROGRESS OVERLAY -->
 <div class="export-overlay hidden" id="exportOverlay">
   <div class="export-overlay-card">
@@ -2122,21 +2144,8 @@ function uint8ToBase64(bytes) {
   return btoa(binary);
 }
 
-async function compressTextToBase64(text) {
-  const utf8 = new TextEncoder().encode(text);
-  if (typeof CompressionStream !== "undefined") {
-    try {
-      const cs = new CompressionStream("gzip");
-      const writer = cs.writable.getWriter();
-      writer.write(utf8);
-      writer.close();
-      const buf = await new Response(cs.readable).arrayBuffer();
-      return { base64: uint8ToBase64(new Uint8Array(buf)), compressed: true };
-    } catch (_) {
-      // fall through to uncompressed Base64
-    }
-  }
-  return { base64: uint8ToBase64(utf8), compressed: false };
+function textToBase64Utf8(text) {
+  return uint8ToBase64(new TextEncoder().encode(text));
 }
 
 function splitMTextChunks(str, size = 3800) {
@@ -2145,23 +2154,31 @@ function splitMTextChunks(str, size = 3800) {
   return chunks.length ? chunks : [""];
 }
 
-function buildPowerBIModelBim(factRows, encodedPayload) {
-  const b64Chunks = splitMTextChunks(encodedPayload.base64, 3800);
-  const b64Lines = b64Chunks.map((c, idx) => `        "${c}"${idx < b64Chunks.length - 1 ? "," : ""}`);
-  const decodeStep = encodedPayload.compressed
-    ? `    Bin = Binary.Decompress(Binary.FromText(B64, BinaryEncoding.Base64), Compression.GZip),`
-    : `    Bin = Binary.FromText(B64, BinaryEncoding.Base64),`;
+function makeUuid(seed) {
+  const h = n => (n >>> 0).toString(16).padStart(8, "0");
+  let a = 0x9e3779b9 ^ seed, b = 0x85ebca6b ^ (seed * 2654435761);
+  let c = 0xc2b2ae35 ^ (seed * 1597334677), d = 0x27d4eb2f ^ (seed * 2246822519);
+  const s = h(a) + h(b) + h(c) + h(d);
+  return `${s.slice(0,8)}-${s.slice(8,12)}-4${s.slice(13,16)}-a${s.slice(17,20)}-${s.slice(20,32)}`;
+}
 
+function buildPowerBIModelBim(factRows, cols, jsonBase64) {
+  let idSeed = 100;
+  const nextTag = () => makeUuid(++idSeed);
+
+  const b64Chunks = splitMTextChunks(jsonBase64, 3800);
+  const b64Lines = b64Chunks.map((c, idx) => `        "${c}"${idx < b64Chunks.length - 1 ? "," : ""}`);
+  const colListM = cols.map(c => `"${c}"`).join(", ");
+
+  // Uncompressed Base64 UTF-8 JSON -> Json.Document -> Table.FromRows (100% locale-safe, zero decompression issues)
   const mExpression = [
     "let",
     "    B64 = Text.Combine({",
     ...b64Lines,
     "    }),",
-    decodeStep,
-    '    Csv = Csv.Document(Bin, [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),',
-    "    Promoted = Table.PromoteHeaders(Csv, [PromoteAllScalars=true]),",
-    '    Cleaned = Table.ReplaceValue(Promoted, "", null, Replacer.ReplaceValue, {"First_Action_Hrs", "Time_To_Offer_Days", "Followup_Days_Sum"}),',
-    "    Typed = Table.TransformColumnTypes(Cleaned, {",
+    "    Rows = Json.Document(Binary.FromText(B64, BinaryEncoding.Base64)),",
+    `    Source = Table.FromRows(Rows, {${colListM}}),`,
+    "    Typed = Table.TransformColumnTypes(Source, {",
     '        {"Lead_ID", type text}, {"Create_Date", type date}, {"Month_Key", type text},',
     '        {"Lead_Source", type text}, {"Program", type text}, {"Location", type text},',
     '        {"Manager", type text}, {"LCE", type text}, {"Age", Int64.Type}, {"Age_Bucket", type text},',
@@ -2172,13 +2189,13 @@ function buildPowerBIModelBim(factRows, encodedPayload) {
     '        {"Latest_Status", type text}, {"First_Action_Hrs", type number}, {"SLA_Bucket", type text},',
     '        {"Followup_Days_Sum", type number}, {"Followup_Count", Int64.Type}, {"Time_To_Offer_Days", type number},',
     '        {"DNC_Calls", Int64.Type}, {"PDE_Calls", Int64.Type}, {"CNC_Calls", Int64.Type}, {"CBL_Calls", Int64.Type}',
-    "    })",
+    '    }, "en-US")',
     "in",
     "    Typed"
   ];
 
   const col = (name, dataType, summarizeBy = "none", formatString) => {
-    const c = { name, dataType, sourceColumn: name, summarizeBy };
+    const c = { name, dataType, sourceColumn: name, summarizeBy, lineageTag: nextTag() };
     if (formatString) c.formatString = formatString;
     return c;
   };
@@ -2186,7 +2203,8 @@ function buildPowerBIModelBim(factRows, encodedPayload) {
   const meas = (name, expression, formatString = "#,0") => ({
     name,
     expression,
-    formatString
+    formatString,
+    lineageTag: nextTag()
   });
 
   return {
@@ -2195,6 +2213,7 @@ function buildPowerBIModelBim(factRows, encodedPayload) {
     model: {
       culture: "en-US",
       defaultPowerBIDataSourceVersion: "powerBI_V3",
+      sourceQueryCulture: "en-US",
       dataAccessOptions: {
         legacyRedirects: true,
         returnErrorValuesAsNull: true
@@ -2202,6 +2221,7 @@ function buildPowerBIModelBim(factRows, encodedPayload) {
       tables: [
         {
           name: "Fact_Leads",
+          lineageTag: nextTag(),
           columns: [
             col("Lead_ID", "string"),
             col("Create_Date", "dateTime", "none", "yyyy-mm-dd"),
@@ -2291,9 +2311,10 @@ function buildPowerBIModelBim(factRows, encodedPayload) {
         },
         {
           name: "Funnel_Stages",
+          lineageTag: nextTag(),
           columns: [
             col("Stage_Order", "int64", "none"),
-            { name: "Stage_Name", dataType: "string", sourceColumn: "Stage_Name", summarizeBy: "none", sortByColumn: "Stage_Order" }
+            { name: "Stage_Name", dataType: "string", sourceColumn: "Stage_Name", summarizeBy: "none", sortByColumn: "Stage_Order", lineageTag: nextTag() }
           ],
           partitions: [
             {
@@ -2303,9 +2324,10 @@ function buildPowerBIModelBim(factRows, encodedPayload) {
                 type: "m",
                 expression: [
                   "let",
-                  '    Source = #table(type table [Stage_Order = Int64.Type, Stage_Name = text], {{1, "Leads Generated"}, {2, "Actioned Leads"}, {3, "Connected Leads"}, {4, "Interested Leads"}, {5, "Offered Leads"}})',
+                  '    Source = #table({"Stage_Order", "Stage_Name"}, {{1, "Leads Generated"}, {2, "Actioned Leads"}, {3, "Connected Leads"}, {4, "Interested Leads"}, {5, "Offered Leads"}}),',
+                  '    Typed = Table.TransformColumnTypes(Source, {{"Stage_Order", Int64.Type}, {"Stage_Name", type text}}, "en-US")',
                   "in",
-                  "    Source"
+                  "    Typed"
                 ]
               }
             }
@@ -2313,9 +2335,10 @@ function buildPowerBIModelBim(factRows, encodedPayload) {
         },
         {
           name: "Call_Status_Types",
+          lineageTag: nextTag(),
           columns: [
             col("Status_Order", "int64", "none"),
-            { name: "Call_Status", dataType: "string", sourceColumn: "Call_Status", summarizeBy: "none", sortByColumn: "Status_Order" }
+            { name: "Call_Status", dataType: "string", sourceColumn: "Call_Status", summarizeBy: "none", sortByColumn: "Status_Order", lineageTag: nextTag() }
           ],
           partitions: [
             {
@@ -2325,9 +2348,10 @@ function buildPowerBIModelBim(factRows, encodedPayload) {
                 type: "m",
                 expression: [
                   "let",
-                  '    Source = #table(type table [Status_Order = Int64.Type, Call_Status = text], {{1, "DNC (Did Not Connect)"}, {2, "PDE (Positive Discussion)"}, {3, "CNC (Could Not Connect)"}, {4, "CBL (Call Back Later)"}})',
+                  '    Source = #table({"Status_Order", "Call_Status"}, {{1, "DNC (Did Not Connect)"}, {2, "PDE (Positive Discussion)"}, {3, "CNC (Could Not Connect)"}, {4, "CBL (Call Back Later)"}}),',
+                  '    Typed = Table.TransformColumnTypes(Source, {{"Status_Order", Int64.Type}, {"Call_Status", type text}}, "en-US")',
                   "in",
-                  "    Source"
+                  "    Typed"
                 ]
               }
             }
@@ -2336,7 +2360,8 @@ function buildPowerBIModelBim(factRows, encodedPayload) {
       ],
       relationships: [],
       annotations: [
-        { name: "PBI_QueryOrder", value: '["Fact_Leads","Funnel_Stages","Call_Status_Types"]' }
+        { name: "PBI_QueryOrder", value: '["Fact_Leads","Funnel_Stages","Call_Status_Types"]' },
+        { name: "__PBI_TimeIntelligenceEnabled", value: "0" }
       ]
     }
   };
@@ -2363,12 +2388,14 @@ function buildPowerBIReportJson(pal) {
 
   const colSel = (src, entity, prop) => ({
     Column: { Expression: { SourceRef: { Source: src } }, Property: prop },
-    Name: `${entity}.${prop}`
+    Name: `${entity}.${prop}`,
+    NativeReferenceName: prop
   });
 
   const measSel = (src, entity, prop) => ({
     Measure: { Expression: { SourceRef: { Source: src } }, Property: prop },
-    Name: `${entity}.${prop}`
+    Name: `${entity}.${prop}`,
+    NativeReferenceName: prop
   });
 
   const makeBanner = (title, subtitle) => makeContainer(12, 8, 502, 46, 100, {
@@ -2397,6 +2424,7 @@ function buildPowerBIReportJson(pal) {
     ];
     return specs.map(([colName, label, x], idx) => makeContainer(x, 8, 144, 46, 200 + idx * 10, {
       visualType: "slicer",
+      drillFilterOtherVisuals: true,
       projections: { Values: [{ queryRef: `Fact_Leads.${colName}`, active: true }] },
       prototypeQuery: {
         Version: 2,
@@ -2413,6 +2441,7 @@ function buildPowerBIReportJson(pal) {
 
   const makeCard = (x, y, w, h, z, measureName, label) => makeContainer(x, y, w, h, z, {
     visualType: "card",
+    drillFilterOtherVisuals: true,
     projections: { Values: [{ queryRef: `Fact_Leads.${measureName}` }] },
     prototypeQuery: {
       Version: 2,
@@ -2428,6 +2457,7 @@ function buildPowerBIReportJson(pal) {
     if (catEntity !== "Fact_Leads") from.push({ Name: "d", Entity: catEntity, Type: 0 });
     return makeContainer(x, y, w, h, z, {
       visualType,
+      drillFilterOtherVisuals: true,
       projections: {
         Category: [{ queryRef: `${catEntity}.${catCol}`, active: true }],
         Y: measures.map(mName => ({ queryRef: `Fact_Leads.${mName}` }))
@@ -2446,6 +2476,7 @@ function buildPowerBIReportJson(pal) {
 
   const makeTable = (x, y, w, h, z, title, catCol, measures) => makeContainer(x, y, w, h, z, {
     visualType: "tableEx",
+    drillFilterOtherVisuals: true,
     projections: {
       Values: [
         { queryRef: `Fact_Leads.${catCol}` },
@@ -2604,10 +2635,10 @@ function buildPowerBIReportJson(pal) {
 
   return {
     config: JSON.stringify({
-      version: "5.59",
+      version: "5.50",
       themeCollection: {
-        baseTheme: { name: "CY24SU10", version: "5.59", type: 2 },
-        customTheme: { name: "DV_Analytics_Theme.json", version: "5.59", type: 1 }
+        baseTheme: { name: "CY23SU08", version: "5.50", type: 2 },
+        customTheme: { name: "DV_Analytics_Theme.json", version: "5.50", type: 1 }
       },
       activeSectionIndex: 0,
       defaultDrillFilterOtherVisuals: true,
@@ -2621,7 +2652,7 @@ function buildPowerBIReportJson(pal) {
       {
         resourcePackage: {
           disabled: false,
-          items: [{ name: "CY24SU10", path: "BaseThemes/CY24SU10.json", type: 202 }],
+          items: [{ name: "CY23SU08", path: "BaseThemes/CY23SU08.json", type: 202 }],
           name: "SharedResources",
           type: 2
         }
@@ -2752,7 +2783,7 @@ async function exportForPowerBI() {
     try {
       setExportOverlay(true, "Building Power BI Dashboard (.pbip)…", "Packing 4-page dashboard visuals, 32 DAX measures & embedded data");
 
-      // Serialize filtered Fact_Leads to compressed CSV embedded inside model.bim
+      // Serialize filtered Fact_Leads as native JSON array-of-arrays (Base64 UTF-8, zero decompression edge cases)
       const cols = factRows.length ? Object.keys(factRows[0]) : [
         "Lead_ID","Create_Date","Month_Key","Lead_Source","Program","Location","Manager","LCE",
         "Age","Age_Bucket","Experience_Yrs","Exp_Bucket","Qualification","Total_Actions","Is_Actioned",
@@ -2760,9 +2791,8 @@ async function exportForPowerBI() {
         "Is_Offered","Is_Interested","Latest_Status","First_Action_Hrs","SLA_Bucket",
         "Followup_Days_Sum","Followup_Count","Time_To_Offer_Days","DNC_Calls","PDE_Calls","CNC_Calls","CBL_Calls"
       ];
-      const csvLines = [cols.join(",")];
-      factRows.forEach(row => csvLines.push(cols.map(c => csvEscape(row[c])).join(",")));
-      const encodedPayload = await compressTextToBase64(csvLines.join("\n"));
+      const rowsArray = factRows.map(row => cols.map(c => row[c] === undefined ? null : row[c]));
+      const jsonBase64 = textToBase64Utf8(JSON.stringify(rowsArray));
 
       const pbipRoot = {
         $schema: "https://developer.microsoft.com/json-schemas/fabric/pbip/pbipProperties/1.0.0/schema.json",
@@ -2784,7 +2814,7 @@ async function exportForPowerBI() {
         settings: {}
       };
 
-      const modelBim = buildPowerBIModelBim(factRows, encodedPayload);
+      const modelBim = buildPowerBIModelBim(factRows, cols, jsonBase64);
       const reportJson = buildPowerBIReportJson(pal);
 
       const readmeTxt = `DV ANALYTICS - SAME 4-PAGE POWER BI DASHBOARD (.PBIP -> .PBIX)
@@ -2794,21 +2824,17 @@ Filtered Leads Embedded: ${fmtInt(leads.length)}
 Active Slicers Snapshot: ${getActiveFilterText()}
 Matched Theme: ${pal.name}
 
-WHAT IS INSIDE THIS ZIP:
-- DV_Analytics_Dashboard.pbip              -> Double-click to open the exact 4-page dashboard in Power BI Desktop!
-- DV_Analytics_Dashboard.Report/           -> All 4 dashboard pages (KPI cards, bar/column charts, donuts, line charts, funnels, tables, slicers) + matching custom theme
-- DV_Analytics_Dashboard.SemanticModel/    -> Complete Semantic Model with all ${fmtInt(leads.length)} filtered leads embedded + 32 DAX measures
-- DV_Analytics_PowerBI_Model.xlsx          -> Optional Excel data backup for validation
-
-HOW TO OPEN & SAVE AS .PBIX (3 EASY STEPS):
--------------------------------------------
+HOW TO OPEN WITH ALL DATA & SAVE AS .PBIX:
+------------------------------------------
 1. Right-click this ZIP -> "Extract All..." into any folder on your PC.
-2. Double-click "DV_Analytics_Dashboard.pbip" to open the full 4-page interactive dashboard in Power BI Desktop.
-   (If prompted on first open, click "Refresh" on the Home ribbon to load all ${fmtInt(leads.length)} embedded leads into visuals.)
-3. To save as a single .pbix file: click File -> Save As -> choose "Power BI files (*.pbix)" -> Save!
-
-NOTE: Power BI Desktop is required to compile Microsoft's proprietary binary VertiPaq DataModel inside .pbix files;
-this .pbip project is Microsoft's official open format that builds the exact same dashboard natively and exports to .pbix in 1 click.
+2. Double-click "DV_Analytics_Dashboard.pbip" to open in Power BI Desktop.
+3. IMPORTANT (Fixes Blank Visuals on First Open):
+   Click "Home" -> "Refresh" once!
+   Why? Power BI Project (.pbip) files do not ship a local binary cache (.pbi/cache.abf),
+   so Power BI opens tables empty until you click "Refresh" once. Clicking Refresh immediately
+   loads all ${fmtInt(leads.length)} embedded leads into every chart & KPI card across all 4 pages!
+4. Click File -> Save As -> choose "Power BI files (*.pbix)" -> Save!
+   Once saved as .pbix, your data stays cached inside permanently.
 `;
 
       const zip = new JSZip();
@@ -2823,7 +2849,9 @@ this .pbip project is Microsoft's official open format that builds the exact sam
 
       const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE" });
       triggerBlobDownload(blob, `DV_Analytics_PowerBI_Dashboard_PBIP_${stamp}.zip`);
-      showToast(`Exported 4-page Power BI Project (.pbip -> .pbix) with ${fmtInt(leads.length)} leads!`);
+      document.getElementById("pbiLeadCountLbl").textContent = fmtInt(leads.length);
+      document.getElementById("pbiGuideModal").classList.remove("hidden");
+      showToast(`Exported 4-page Power BI Project (.pbip -> .pbix) — click Home -> Refresh in Power BI!`);
     } catch (err) {
       console.error("Power BI Export Error:", err);
       showToast("Power BI zip error — downloading Excel model fallback.");
@@ -2967,10 +2995,13 @@ document.getElementById("exportPowerBiBtn").addEventListener("click", () => hand
 document.getElementById("exportPdfCurrentBtn").addEventListener("click", () => handleExportAction("pdf-current"));
 document.getElementById("exportPdfAllBtn").addEventListener("click", () => handleExportAction("pdf-all"));
 
-// Upload Excel Modal
+// Upload Excel Modal & Power BI Guide Modal
 const uploadModal = document.getElementById("uploadModal");
 document.getElementById("uploadBtn").addEventListener("click", () => uploadModal.classList.remove("hidden"));
 document.getElementById("closeModalBtn").addEventListener("click", () => uploadModal.classList.add("hidden"));
+const pbiGuideModal = document.getElementById("pbiGuideModal");
+document.getElementById("closePbiModalBtn").addEventListener("click", () => pbiGuideModal.classList.add("hidden"));
+document.getElementById("okPbiModalBtn").addEventListener("click", () => pbiGuideModal.classList.add("hidden"));
 document.getElementById("filePicker").addEventListener("change", e => {
   const file = e.target.files[0];
   if (!file) return;
