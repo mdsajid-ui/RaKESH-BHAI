@@ -6,6 +6,11 @@
 <title>DV Analytics · Digital Marketing &amp; Sales Performance Suite</title>
 <!-- SheetJS In-Browser Excel Processing -->
 <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+<!-- High-DPI Same-Dashboard PDF Export -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<!-- JSZip for Power BI Ready Package Export -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
 :root, [data-theme="navy"] {
   --bg-app: radial-gradient(circle at 80% 0, #08234a, #031329 38%, #021020);
@@ -494,11 +499,21 @@ main {
   width: 126px;
   height: 126px;
   border-radius: 50%;
+  position: relative;
   display: grid;
   place-items: center;
   flex-shrink: 0;
 }
+.donut svg {
+  position: absolute;
+  inset: 0;
+  width: 126px;
+  height: 126px;
+  display: block;
+}
 .donut > div {
+  position: relative;
+  z-index: 1;
   width: 72px;
   height: 72px;
   border-radius: 50%;
@@ -655,18 +670,195 @@ tr.highlight-total {
 .promo h2 { font-size: 16px; margin: 0 0 4px; font-weight: 700; }
 .promo p { font-size: 10.5px; color: #eef4ff; margin: 0 0 10px; }
 .btn-export {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   background: #fff;
   color: #00337C;
   border-radius: 18px;
-  padding: 7px 14px;
+  padding: 6px 12px;
   font-size: 10.5px;
   font-weight: 700;
   cursor: pointer;
   width: fit-content;
   border: 0;
+  transition: transform .15s, filter .15s;
 }
-.btn-export:hover { filter: brightness(0.95); }
+.btn-export:hover { filter: brightness(0.95); transform: translateY(-1px); }
+.btn-export.pbi-btn { background: #f2c811; color: #111827; }
+.btn-export.pdf-btn { background: #ef4444; color: #fff; }
+.btn-export.pdf-all-btn { background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(255,255,255,0.4); }
+.promo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+/* TOP EXPORT DROPDOWN */
+.export-selector-wrap { position: relative; display: inline-block; }
+.btn-export-top {
+  height: 34px;
+  border: 0;
+  border-radius: 7px;
+  background: linear-gradient(90deg, #0ea57a, #158ce8);
+  color: #fff;
+  padding: 0 13px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.btn-export-top:hover { filter: brightness(1.12); }
+.export-menu {
+  position: absolute;
+  top: 38px;
+  right: 0;
+  width: 268px;
+  background: var(--sidebar-bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 7px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+  z-index: 2600;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.export-menu.hidden { display: none; }
+.export-menu-label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  color: var(--muted);
+  padding: 4px 8px 2px;
+}
+.export-menu-divider {
+  height: 1px;
+  background: var(--line);
+  margin: 4px 4px;
+}
+.export-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 9px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background .15s;
+}
+.export-item:hover { background: var(--nav-hover); }
+.export-item b { display: block; font-size: 11.5px; color: var(--text); }
+.export-item small { display: block; font-size: 9.5px; color: var(--muted); margin-top: 1px; }
+.exp-badge {
+  width: 34px;
+  height: 28px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  flex-shrink: 0;
+}
+.exp-badge.xlsx { background: rgba(21, 160, 92, 0.2); color: #22c55e; border: 1px solid rgba(34, 197, 94, 0.4); }
+.exp-badge.pbi { background: rgba(242, 200, 17, 0.2); color: #facc15; border: 1px solid rgba(250, 204, 21, 0.45); }
+.exp-badge.pdf { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.45); }
+.exp-badge.pdf-all { background: rgba(132, 76, 255, 0.22); color: #c084fc; border: 1px solid rgba(192, 132, 252, 0.45); }
+
+/* PDF EXPORT MODE & PROGRESS OVERLAY */
+.pdf-filter-strip {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--sidebar-bg);
+  font-size: 10px;
+  color: var(--muted);
+}
+.pdf-filter-strip b { color: var(--text); }
+.pdf-export-mode .pdf-filter-strip { display: flex !important; }
+.pdf-export-mode .actions,
+.pdf-export-mode .promo-actions { display: none !important; }
+.pdf-export-mode .promo-pdf-stamp { display: inline-flex !important; }
+.promo-pdf-stamp {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(255,255,255,0.16);
+  border: 1px solid rgba(255,255,255,0.35);
+  border-radius: 16px;
+  padding: 5px 12px;
+  width: fit-content;
+}
+.pdf-export-mode * { transition: none !important; animation: none !important; }
+.pdf-export-mode .app {
+  grid-template-columns: 1fr !important;
+  width: 1380px !important;
+  min-height: auto !important;
+}
+.pdf-export-mode aside { display: none !important; }
+.pdf-export-mode main {
+  width: 1380px !important;
+  max-width: 1380px !important;
+  background: var(--bg-app) !important;
+}
+.pdf-export-mode .cards5 { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
+.pdf-export-mode .smallcards { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+.pdf-export-mode .grid1 { grid-template-columns: 1.45fr 1.1fr 1.2fr !important; }
+.pdf-export-mode .grid2 { grid-template-columns: 1fr 1fr 1fr !important; }
+.pdf-export-mode .grid3 { grid-template-columns: 1.15fr 1fr 1.15fr !important; }
+
+.export-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  background: rgba(2, 10, 24, 0.82);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.export-overlay.hidden { display: none; }
+.export-overlay-card {
+  width: min(380px, 92vw);
+  background: var(--sidebar-bg);
+  border: 1px solid #2587ff;
+  border-radius: 12px;
+  padding: 22px 24px;
+  text-align: center;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6);
+}
+.export-spinner {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 3px solid rgba(37, 135, 255, 0.25);
+  border-top-color: #15dda0;
+  margin: 0 auto 12px;
+  animation: expSpin 0.8s linear infinite;
+}
+@keyframes expSpin { to { transform: rotate(360deg); } }
+.export-overlay-card h3 { margin: 0 0 6px; font-size: 14px; color: var(--text); }
+.export-overlay-card p { margin: 0; font-size: 11px; color: var(--muted); }
+
+@media print {
+  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  aside, .actions, .promo-actions, .modal, .toast, .export-overlay { display: none !important; }
+  .app { grid-template-columns: 1fr !important; }
+  .pdf-filter-strip { display: flex !important; }
+  .promo-pdf-stamp { display: inline-flex !important; }
+  @page { size: A4 landscape; margin: 6mm; }
+}
 
 .status-bar {
   display: flex;
@@ -836,6 +1028,43 @@ tr.highlight-total {
 
         <button class="btn-reset" id="resetFiltersBtn" title="Reset All Slicers">↺ Reset</button>
         <button class="upload" id="uploadBtn">↑ Upload Excel</button>
+
+        <div class="export-selector-wrap">
+          <button class="btn-export-top" id="exportMenuBtn" title="Export Dashboard & Data">↓ Export ▾</button>
+          <div class="export-menu hidden" id="exportMenu">
+            <div class="export-menu-label">DATA &amp; BI EXPORTS</div>
+            <div class="export-item" data-export="excel">
+              <span class="exp-badge xlsx">XLS</span>
+              <div>
+                <b>Export to Excel (.xlsx)</b>
+                <small>6-sheet KPIs, tables &amp; filtered leads</small>
+              </div>
+            </div>
+            <div class="export-item" data-export="powerbi">
+              <span class="exp-badge pbi">PBIP</span>
+              <div>
+                <b>Power BI Dashboard (.pbip → .pbix)</b>
+                <small>Same 4-page dashboard, data, DAX &amp; theme</small>
+              </div>
+            </div>
+            <div class="export-menu-divider"></div>
+            <div class="export-menu-label">SAME DASHBOARD PDF</div>
+            <div class="export-item" data-export="pdf-current">
+              <span class="exp-badge pdf">PDF</span>
+              <div>
+                <b>Current Dashboard (PDF)</b>
+                <small>Exact visual layout, charts &amp; theme</small>
+              </div>
+            </div>
+            <div class="export-item" data-export="pdf-all">
+              <span class="exp-badge pdf-all">4 PG</span>
+              <div>
+                <b>All 4 Dashboards Report (PDF)</b>
+                <small>Complete 4-page executive PDF deck</small>
+              </div>
+            </div>
+          </div>
+        </div>
         
         <div class="theme-selector-wrap">
           <button class="btn-theme" id="themeBtn">
@@ -857,6 +1086,13 @@ tr.highlight-total {
         </div>
       </div>
     </header>
+
+    <!-- PDF EXPORT HEADER STRIP (visible only during PDF export / print) -->
+    <div class="pdf-filter-strip" id="pdfFilterStrip">
+      <div><b>DV Analytics · Digital Performance Suite</b></div>
+      <div id="pdfActiveFiltersText">Filters: All</div>
+      <div id="pdfTimestampText">Generated Live</div>
+    </div>
 
     <!-- 5 TOP KPI CARDS -->
     <section class="cards5" id="kpisContainer"></section>
@@ -924,9 +1160,15 @@ tr.highlight-total {
         <div class="quickgrid" id="quickStatsContainer"></div>
       </div>
       <div class="panel promo">
-        <h2 id="promoHeadline">DV Analytics<br>Performance Suite</h2>
-        <p id="promoTagline">Export filtered lead cohorts, conversion metrics, and SLA summaries directly to Excel.</p>
-        <button class="btn-export" id="exportDataBtn">Export Filtered Leads (.xlsx) ↓</button>
+        <h2 id="promoHeadline">DV Analytics<br>Export Center</h2>
+        <p id="promoTagline">Download filtered data &amp; dashboards directly to Excel, Power BI, or high-resolution PDF.</p>
+        <div class="promo-actions">
+          <button class="btn-export" id="exportDataBtn" title="Multi-sheet Excel Workbook">📊 Excel (.xlsx)</button>
+          <button class="btn-export pbi-btn" id="exportPowerBiBtn" title="Same 4-Page Power BI Dashboard Project (.pbip -> Save As .pbix)">⚡ Power BI (.pbip/.pbix)</button>
+          <button class="btn-export pdf-btn" id="exportPdfCurrentBtn" title="Export Current Dashboard as PDF">📄 Dashboard PDF</button>
+          <button class="btn-export pdf-all-btn" id="exportPdfAllBtn" title="Export All 4 Dashboard Pages as 1 PDF">📑 All 4 Pages PDF</button>
+        </div>
+        <div class="promo-pdf-stamp">✓ Verified Executive Snapshot · DV Analytics Suite</div>
       </div>
     </section>
 
@@ -954,6 +1196,15 @@ tr.highlight-total {
 </div>
 
 <div class="toast hidden" id="toastBox"></div>
+
+<!-- EXPORT PROGRESS OVERLAY -->
+<div class="export-overlay hidden" id="exportOverlay">
+  <div class="export-overlay-card">
+    <div class="export-spinner"></div>
+    <h3 id="exportOverlayTitle">Preparing Export…</h3>
+    <p id="exportOverlayMsg">Rendering high-resolution dashboard snapshot</p>
+  </div>
+</div>
 
 <script>
 /* ================================================================
@@ -1242,7 +1493,7 @@ function renderPage2Team(m) {
   document.getElementById("chartLegendBox").innerHTML = `<span><i style="background:#2587ff"></i>Assigned</span><span><i style="background:#ffad2f"></i>Actioned</span>`;
 
   const mgrRows = mgrNames.map(k => ({ label: k, v1: m.byManager[k].leads, v2: m.byManager[k].actioned }));
-  renderBarChart(mgrRows, Math.max(1, ...mgrRows.map(r => r.v1)));
+  document.getElementById("trendChartContainer").innerHTML = renderBarChart(mgrRows, Math.max(1, ...mgrRows.map(r => r.v1)));
 
   renderDonut(mgrNames.map(k => [k, m.byManager[k].offers]), m.offeredLeads, "Total Offers");
 
@@ -1315,7 +1566,7 @@ function renderPage3Trend(m) {
 
   const months = Object.keys(m.byMonth).sort();
   const mRows = months.map(k => ({ label: k.slice(5), v1: m.byMonth[k].leads, v2: m.byMonth[k].actions }));
-  renderBarChart(mRows, Math.max(1, ...mRows.map(r => r.v2)));
+  document.getElementById("trendChartContainer").innerHTML = renderBarChart(mRows, Math.max(1, ...mRows.map(r => r.v2)));
 
   renderDonut(Object.entries(m.slaBuckets), m.actionedLeads, "Actioned");
 
@@ -1348,7 +1599,7 @@ function renderPage3Trend(m) {
 
   document.getElementById("quickStatsContainer").innerHTML = `
     <div class="qcard"><div class="q-lbl">&le; 12 Hours</div><div class="q-val" style="color:var(--green)">${fmtInt(m.slaBuckets["<= 12 Hours"] || 0)}</div></div>
-    <div class="qcard">< class="q-lbl">&gt; 12-24 Hours</div><div class="q-val">${fmtInt(m.slaBuckets["> 12-24 Hours"] || 0)}</div></div>
+    <div class="qcard"><div class="q-lbl">&gt; 12-24 Hours</div><div class="q-val">${fmtInt(m.slaBuckets["> 12-24 Hours"] || 0)}</div></div>
     <div class="qcard"><div class="q-lbl">&gt; 24-48 Hours</div><div class="q-val">${fmtInt(m.slaBuckets["> 24-48 Hours"] || 0)}</div></div>
     <div class="qcard"><div class="q-lbl">&gt; 2-7 Days</div><div class="q-val">${fmtInt(m.slaBuckets["> 2-7 Days"] || 0)}</div></div>
   `;
@@ -1386,7 +1637,7 @@ function renderPage4Demographics(m) {
   document.getElementById("chartLegendBox").innerHTML = `<span><i style="background:#2587ff"></i>Leads</span>`;
 
   const expRows = Object.entries(m.expBuckets).map(([k, v]) => ({ label: k + "y", v1: v, v2: 0 }));
-  renderBarChart(expRows, Math.max(1, ...expRows.map(r => r.v1)), true);
+  document.getElementById("trendChartContainer").innerHTML = renderBarChart(expRows, Math.max(1, ...expRows.map(r => r.v1)), true);
 
   renderDonut(Object.entries(m.ageBuckets), m.uniqueLeads, "Age Cohorts");
 
@@ -1438,17 +1689,28 @@ function renderBarChart(rows, maxVal, singleBar = false) {
 }
 
 function renderDonut(items, total, centerLabel) {
-  let angle = 0;
   const colors = ["#1689ff", "#ff6b00", "#12d99b", "#8b4cff", "#ff4e7a", "#f9ab00", "#78a6d8"];
-  const stops = items.map((x, i) => {
-    const s = angle;
-    angle += total ? (x[1] / total * 100) : 0;
-    return `${colors[i % colors.length]} ${s}% ${angle}%`;
-  });
+  const r = 48;
+  const C = 2 * Math.PI * r;
+  let cum = 0;
+  const circles = total > 0
+    ? items.map((x, i) => {
+        const frac = x[1] / total;
+        const dash = frac * C;
+        const offset = -cum;
+        cum += dash;
+        if (dash <= 0) return "";
+        return `<circle cx="63" cy="63" r="${r}" fill="none" stroke="${colors[i % colors.length]}" stroke-width="24" stroke-dasharray="${dash.toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}" transform="rotate(-90 63 63)" />`;
+      }).join("")
+    : `<circle cx="63" cy="63" r="${r}" fill="none" stroke="rgba(120,150,190,0.25)" stroke-width="24" />`;
 
   document.getElementById("donutContainer").innerHTML = `
     <div class="donutrow">
-      <div class="donut" style="background:conic-gradient(${stops.join(',')})">
+      <div class="donut">
+        <svg viewBox="0 0 126 126" width="126" height="126" aria-hidden="true">
+          <circle cx="63" cy="63" r="${r}" fill="none" stroke="rgba(120,150,190,0.12)" stroke-width="24" />
+          ${circles}
+        </svg>
         <div>${safe(centerLabel)}<b>${fmtInt(total)}</b></div>
       </div>
       <div class="donutlegend">
@@ -1536,11 +1798,26 @@ document.getElementById("resetFiltersBtn").addEventListener("click", () => {
   showToast("All slicers reset to All!");
 });
 
-// Theme Switcher
+// Theme Switcher & Export Dropdown
 const themeBtn = document.getElementById("themeBtn");
 const themeMenu = document.getElementById("themeMenu");
-themeBtn.addEventListener("click", e => { e.stopPropagation(); themeMenu.classList.toggle("hidden"); });
-document.addEventListener("click", () => themeMenu.classList.add("hidden"));
+const exportMenuBtn = document.getElementById("exportMenuBtn");
+const exportMenu = document.getElementById("exportMenu");
+
+themeBtn.addEventListener("click", e => {
+  e.stopPropagation();
+  exportMenu.classList.add("hidden");
+  themeMenu.classList.toggle("hidden");
+});
+exportMenuBtn.addEventListener("click", e => {
+  e.stopPropagation();
+  themeMenu.classList.add("hidden");
+  exportMenu.classList.toggle("hidden");
+});
+document.addEventListener("click", () => {
+  themeMenu.classList.add("hidden");
+  exportMenu.classList.add("hidden");
+});
 document.querySelectorAll(".theme-item").forEach(item => {
   item.addEventListener("click", () => {
     const t = item.dataset.theme;
@@ -1553,15 +1830,255 @@ document.querySelectorAll(".theme-item").forEach(item => {
   });
 });
 
-// Export Filtered Leads to Excel
-document.getElementById("exportDataBtn").addEventListener("click", () => {
+/* ================================================================
+   EXPORT SUITE: EXCEL (.xlsx), POWER BI (.zip), SAME-DASHBOARD PDF
+   ================================================================ */
+function getActiveFilters() {
+  return {
+    date: document.getElementById("dateFilter").value,
+    program: document.getElementById("programFilter").value,
+    location: document.getElementById("locationFilter").value,
+    manager: document.getElementById("managerFilter").value,
+    lce: document.getElementById("lceFilter").value
+  };
+}
+
+function getActiveFilterText() {
+  const f = getActiveFilters();
+  return `Date: ${f.date} | Program: ${f.program} | Location: ${f.location} | Manager: ${f.manager} | LCE: ${f.lce}`;
+}
+
+function getAgeBucket(age) {
+  if (age <= 24) return "20 - 24";
+  if (age <= 35) return "25 - 35";
+  if (age <= 45) return "36 - 45";
+  return "46 - 50+";
+}
+
+function getExpBucket(exp) {
+  if (exp === 0) return "0";
+  if (exp <= 2) return "1 - 2";
+  if (exp <= 8) return "3 - 8";
+  if (exp <= 15) return "9 - 15";
+  if (exp <= 20) return "16 - 20";
+  return "20+";
+}
+
+function getSlaBucket(fh) {
+  if (fh === null || fh === undefined) return "Not Actioned";
+  if (fh <= 12) return "<= 12 Hours";
+  if (fh <= 24) return "> 12-24 Hours";
+  if (fh <= 48) return "> 24-48 Hours";
+  if (fh <= 168) return "> 2-7 Days";
+  return "> 7 Days";
+}
+
+function autoFitSheet(ws, rows) {
+  if (!rows || !rows.length) return;
+  const isAoa = Array.isArray(rows[0]);
+  const colCount = isAoa ? Math.max(...rows.map(r => r.length)) : Object.keys(rows[0]).length;
+  const keys = isAoa ? null : Object.keys(rows[0]);
+  const widths = [];
+  for (let c = 0; c < colCount; c++) {
+    let maxLen = isAoa ? 10 : String(keys[c]).length;
+    const sampleLimit = Math.min(rows.length, 300);
+    for (let r = 0; r < sampleLimit; r++) {
+      const val = isAoa ? rows[r][c] : rows[r][keys[c]];
+      const len = val === null || val === undefined ? 0 : String(val).length;
+      if (len > maxLen) maxLen = len;
+    }
+    widths.push({ wch: Math.min(Math.max(maxLen + 3, 10), 42) });
+  }
+  ws["!cols"] = widths;
+}
+
+function triggerBlobDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+function setExportOverlay(visible, title = "", msg = "") {
+  const overlay = document.getElementById("exportOverlay");
+  if (title) document.getElementById("exportOverlayTitle").textContent = title;
+  if (msg) document.getElementById("exportOverlayMsg").textContent = msg;
+  overlay.classList.toggle("hidden", !visible);
+}
+
+// 1. MULTI-SHEET EXCEL EXPORT (.xlsx)
+function exportToExcel() {
+  if (typeof XLSX === "undefined") {
+    showToast("Excel engine still loading — please try again.");
+    return;
+  }
   const leads = getFilteredLeads();
+  const m = computeMetrics(leads);
+  const stamp = new Date().toISOString().slice(0, 10);
+  const wb = XLSX.utils.book_new();
+
+  // Sheet 1: Executive Summary
+  const summaryAoa = [
+    ["DV Analytics · Digital Marketing & Sales Performance Suite"],
+    ["Exported On", new Date().toLocaleString()],
+    ["Active Filters", getActiveFilterText()],
+    [],
+    ["TOP EXECUTIVE KPIs", "Value", "Notes"],
+    ["Unique Leads", m.uniqueLeads, "100.0% Filtered Pool"],
+    ["Actioned Leads", m.actionedLeads, fmtPct(m.leadCoverage) + " Lead Coverage"],
+    ["Pending Leads", m.pendingLeads, fmtPct(100 - m.leadCoverage) + " Unactioned"],
+    ["Total Actions", m.totalActions, m.avgActionsPerLead.toFixed(2) + " Avg Actions / Lead"],
+    ["Connected Calls", m.connectedCalls, fmtPct(m.callConnRate) + " Call Connection Rate"],
+    ["Unique Connected Leads", m.uniqueConnected, fmtPct(m.uniqueLeads ? m.uniqueConnected / m.uniqueLeads * 100 : 0) + " of Unique Leads"],
+    ["Interested Leads", m.interestedLeads, "Active Warm Pipeline"],
+    ["Offered Leads", m.offeredLeads, fmtPct(m.offerConvRate, 2) + " Lead-to-Offer Conversion"],
+    ["Avg First Action Time (Hrs)", Number(m.avgFirstHrs.toFixed(2)), "Creation to 1st Call"],
+    ["Avg Follow-up Interval (Days)", Number(m.avgFuDays.toFixed(2)), "Between Call Attempts"],
+    ["Avg Time to Offer (Days)", Number(m.avgTtoDays.toFixed(2)), "Lead Creation to Offer"],
+    ["Follow-up Coverage (%)", Number(m.fuCoverage.toFixed(2)), fmtInt(m.multiAct) + " Multi-Action Leads"],
+    [],
+    ["CONVERSION FUNNEL STAGE", "Leads", "% of Unique Leads"],
+    ["Leads Generated", m.uniqueLeads, 100],
+    ["Actioned Leads", m.actionedLeads, Number((m.uniqueLeads ? m.actionedLeads / m.uniqueLeads * 100 : 0).toFixed(2))],
+    ["Connected Leads", m.uniqueConnected, Number((m.uniqueLeads ? m.uniqueConnected / m.uniqueLeads * 100 : 0).toFixed(2))],
+    ["Interested Leads", m.interestedLeads, Number((m.uniqueLeads ? m.interestedLeads / m.uniqueLeads * 100 : 0).toFixed(2))],
+    ["Offered Leads", m.offeredLeads, Number(m.offerConvRate.toFixed(2))],
+    [],
+    ["FIRST ACTION SLA BUCKET", "Actioned Leads", "% of Actioned"],
+    ...Object.entries(m.slaBuckets).map(([k, v]) => [k, v, Number((m.actionedLeads ? v / m.actionedLeads * 100 : 0).toFixed(2))]),
+    [],
+    ["CALL STATUS BREAKDOWN", "Calls", "% of Total Actions"],
+    ["DNC (Did Not Connect)", m.dnc, Number((m.totalActions ? m.dnc / m.totalActions * 100 : 0).toFixed(2))],
+    ["PDE (Positive Discussion)", m.pde, Number((m.totalActions ? m.pde / m.totalActions * 100 : 0).toFixed(2))],
+    ["CNC (Could Not Connect)", m.cnc, Number((m.totalActions ? m.cnc / m.totalActions * 100 : 0).toFixed(2))],
+    ["CBL (Call Back Later)", m.cbl, Number((m.totalActions ? m.cbl / m.totalActions * 100 : 0).toFixed(2))]
+  ];
+  const wsSummary = XLSX.utils.aoa_to_sheet(summaryAoa);
+  autoFitSheet(wsSummary, summaryAoa);
+  XLSX.utils.book_append_sheet(wb, wsSummary, "Executive_Summary");
+
+  // Sheet 2: Source Performance
+  const srcOrder = [...new Set(["Meta", "Naukri", "Google", "Elementary", "Manual", "Others", ...Object.keys(m.bySource)])];
+  const srcRows = srcOrder.filter(s => m.bySource[s]).map(s => {
+    const g = m.bySource[s];
+    return {
+      Lead_Source: s,
+      Unique_Leads: g.leads,
+      Actioned_Leads: g.actioned,
+      Coverage_Pct: Number((g.leads ? g.actioned / g.leads * 100 : 0).toFixed(2)),
+      Unique_Connected: g.connected,
+      Offered_Leads: g.offers,
+      Offer_Conv_Pct: Number((g.leads ? g.offers / g.leads * 100 : 0).toFixed(2)),
+      Total_Actions: g.actions,
+      Avg_First_Action_Hrs: Number((g.firstHrsCnt ? g.firstHrsSum / g.firstHrsCnt : 0).toFixed(2))
+    };
+  });
+  srcRows.push({
+    Lead_Source: "TOTAL",
+    Unique_Leads: m.uniqueLeads,
+    Actioned_Leads: m.actionedLeads,
+    Coverage_Pct: Number(m.leadCoverage.toFixed(2)),
+    Unique_Connected: m.uniqueConnected,
+    Offered_Leads: m.offeredLeads,
+    Offer_Conv_Pct: Number(m.offerConvRate.toFixed(2)),
+    Total_Actions: m.totalActions,
+    Avg_First_Action_Hrs: Number(m.avgFirstHrs.toFixed(2))
+  });
+  const wsSource = XLSX.utils.json_to_sheet(srcRows);
+  autoFitSheet(wsSource, srcRows);
+  XLSX.utils.book_append_sheet(wb, wsSource, "Source_Performance");
+
+  // Sheet 3: Team Performance (Managers + LCEs)
+  const teamAoa = [
+    ["MANAGER-WISE PERFORMANCE"],
+    ["Manager", "Assigned Leads", "Actioned Leads", "Coverage %", "Unique Connected", "Offers", "Offer Conv %", "Avg 1st Action (Hrs)", "Avg Follow-up (Days)"],
+    ...Object.keys(m.byManager).sort().map(k => {
+      const g = m.byManager[k];
+      return [
+        k, g.leads, g.actioned,
+        Number((g.leads ? g.actioned / g.leads * 100 : 0).toFixed(2)),
+        g.connected, g.offers,
+        Number((g.leads ? g.offers / g.leads * 100 : 0).toFixed(2)),
+        Number((g.firstHrsCnt ? g.firstHrsSum / g.firstHrsCnt : 0).toFixed(2)),
+        Number((g.fuCnt ? g.fuSum / g.fuCnt : 0).toFixed(2))
+      ];
+    }),
+    [],
+    ["LCE-WISE PERFORMANCE"],
+    ["LCE Name", "Assigned Leads", "Actioned Leads", "Coverage %", "Unique Connected", "Offers", "Offer Conv %", "Avg 1st Action (Hrs)", "Avg Follow-up (Days)", "Actions / Lead"],
+    ...Object.keys(m.byLce).sort().map(k => {
+      const g = m.byLce[k];
+      return [
+        k, g.leads, g.actioned,
+        Number((g.leads ? g.actioned / g.leads * 100 : 0).toFixed(2)),
+        g.connected, g.offers,
+        Number((g.leads ? g.offers / g.leads * 100 : 0).toFixed(2)),
+        Number((g.firstHrsCnt ? g.firstHrsSum / g.firstHrsCnt : 0).toFixed(2)),
+        Number((g.fuCnt ? g.fuSum / g.fuCnt : 0).toFixed(2)),
+        Number((g.leads ? g.actions / g.leads : 0).toFixed(2))
+      ];
+    })
+  ];
+  const wsTeam = XLSX.utils.aoa_to_sheet(teamAoa);
+  autoFitSheet(wsTeam, teamAoa);
+  XLSX.utils.book_append_sheet(wb, wsTeam, "Team_Performance");
+
+  // Sheet 4: Monthly Trends
+  const monthRows = Object.keys(m.byMonth).sort().map(mo => {
+    const g = m.byMonth[mo];
+    return {
+      Month: mo,
+      Unique_Leads: g.leads,
+      Actioned_Leads: g.actioned,
+      Unique_Connected: g.connected,
+      Offered_Leads: g.offers,
+      Offer_Conv_Pct: Number((g.leads ? g.offers / g.leads * 100 : 0).toFixed(2)),
+      Total_Actions: g.actions,
+      Avg_First_Action_Hrs: Number((g.firstHrsCnt ? g.firstHrsSum / g.firstHrsCnt : 0).toFixed(2))
+    };
+  });
+  const wsMonth = XLSX.utils.json_to_sheet(monthRows.length ? monthRows : [{ Month: "No Data" }]);
+  autoFitSheet(wsMonth, monthRows.length ? monthRows : [{ Month: "No Data" }]);
+  XLSX.utils.book_append_sheet(wb, wsMonth, "Monthly_Trends");
+
+  // Sheet 5: Demographics & Programs
+  const demoAoa = [
+    ["PROGRAM BREAKDOWN"],
+    ["Program", "Leads", "Share %", "Offers", "Offer Conv %"],
+    ...Object.keys(m.byProgram).sort().map(p => {
+      const g = m.byProgram[p];
+      return [p, g.leads, Number((m.uniqueLeads ? g.leads / m.uniqueLeads * 100 : 0).toFixed(2)), g.offers, Number((g.leads ? g.offers / g.leads * 100 : 0).toFixed(2))];
+    }),
+    [],
+    ["AGE GROUP COHORTS"],
+    ["Age Group", "Leads", "Share %"],
+    ...Object.entries(m.ageBuckets).map(([k, v]) => [k, v, Number((m.uniqueLeads ? v / m.uniqueLeads * 100 : 0).toFixed(2))]),
+    [],
+    ["WORK EXPERIENCE COHORTS (YEARS)"],
+    ["Experience Bucket", "Leads", "Share %"],
+    ...Object.entries(m.expBuckets).map(([k, v]) => [k, v, Number((m.uniqueLeads ? v / m.uniqueLeads * 100 : 0).toFixed(2))]),
+    [],
+    ["HIGHEST QUALIFICATION"],
+    ["Qualification", "Leads", "Share %"],
+    ...Object.entries(m.byQual).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, v, Number((m.uniqueLeads ? v / m.uniqueLeads * 100 : 0).toFixed(2))])
+  ];
+  const wsDemo = XLSX.utils.aoa_to_sheet(demoAoa);
+  autoFitSheet(wsDemo, demoAoa);
+  XLSX.utils.book_append_sheet(wb, wsDemo, "Demographics");
+
+  // Sheet 6: Filtered Leads Raw Data
   const exportRows = leads.map(r => ({
     LEAD_ID: r[0],
     CREATE_MONTH: r[1],
     LEAD_SOURCE: r[2],
     AGE: r[3],
+    AGE_GROUP: getAgeBucket(r[3]),
     EXPERIENCE_YRS: r[4],
+    EXP_BUCKET: getExpBucket(r[4]),
     QUALIFICATION: r[5],
     LOCATION: r[6],
     PROGRAM: r[7],
@@ -1573,14 +2090,882 @@ document.getElementById("exportDataBtn").addEventListener("click", () => {
     OFFERED: r[13] ? "Yes" : "No",
     LATEST_STATUS: r[14],
     FIRST_ACTION_HRS: r[15],
-    TIME_TO_OFFER_DAYS: r[18]
+    SLA_BUCKET: getSlaBucket(r[15]),
+    AVG_FOLLOWUP_DAYS: r[17] ? Number((r[16] / r[17]).toFixed(2)) : null,
+    TIME_TO_OFFER_DAYS: r[18],
+    DNC_CALLS: r[19],
+    PDE_CALLS: r[20],
+    CNC_CALLS: r[21],
+    CBL_CALLS: r[22]
   }));
-  const ws = XLSX.utils.json_to_sheet(exportRows);
+  const wsLeads = XLSX.utils.json_to_sheet(exportRows.length ? exportRows : [{ LEAD_ID: "No matching leads" }]);
+  autoFitSheet(wsLeads, exportRows.length ? exportRows : [{ LEAD_ID: "No matching leads" }]);
+  XLSX.utils.book_append_sheet(wb, wsLeads, "Filtered_Leads");
+
+  XLSX.writeFile(wb, `DV_Analytics_Dashboard_Export_${stamp}.xlsx`);
+  showToast(`Exported 6-sheet Excel report (${fmtInt(leads.length)} leads)!`);
+}
+
+// 2. POWER BI DASHBOARD PROJECT EXPORT (.pbip -> 1-click Save As .pbix in Power BI Desktop)
+function csvEscape(v) {
+  if (v === null || v === undefined) return "";
+  const s = String(v);
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+function uint8ToBase64(bytes) {
+  let binary = "";
+  const chunkSize = 8192;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+async function compressTextToBase64(text) {
+  const utf8 = new TextEncoder().encode(text);
+  if (typeof CompressionStream !== "undefined") {
+    try {
+      const cs = new CompressionStream("gzip");
+      const writer = cs.writable.getWriter();
+      writer.write(utf8);
+      writer.close();
+      const buf = await new Response(cs.readable).arrayBuffer();
+      return { base64: uint8ToBase64(new Uint8Array(buf)), compressed: true };
+    } catch (_) {
+      // fall through to uncompressed Base64
+    }
+  }
+  return { base64: uint8ToBase64(utf8), compressed: false };
+}
+
+function splitMTextChunks(str, size = 3800) {
+  const chunks = [];
+  for (let i = 0; i < str.length; i += size) chunks.push(str.slice(i, i + size));
+  return chunks.length ? chunks : [""];
+}
+
+function buildPowerBIModelBim(factRows, encodedPayload) {
+  const b64Chunks = splitMTextChunks(encodedPayload.base64, 3800);
+  const b64Lines = b64Chunks.map((c, idx) => `        "${c}"${idx < b64Chunks.length - 1 ? "," : ""}`);
+  const decodeStep = encodedPayload.compressed
+    ? `    Bin = Binary.Decompress(Binary.FromText(B64, BinaryEncoding.Base64), Compression.GZip),`
+    : `    Bin = Binary.FromText(B64, BinaryEncoding.Base64),`;
+
+  const mExpression = [
+    "let",
+    "    B64 = Text.Combine({",
+    ...b64Lines,
+    "    }),",
+    decodeStep,
+    '    Csv = Csv.Document(Bin, [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),',
+    "    Promoted = Table.PromoteHeaders(Csv, [PromoteAllScalars=true]),",
+    '    Cleaned = Table.ReplaceValue(Promoted, "", null, Replacer.ReplaceValue, {"First_Action_Hrs", "Time_To_Offer_Days", "Followup_Days_Sum"}),',
+    "    Typed = Table.TransformColumnTypes(Cleaned, {",
+    '        {"Lead_ID", type text}, {"Create_Date", type date}, {"Month_Key", type text},',
+    '        {"Lead_Source", type text}, {"Program", type text}, {"Location", type text},',
+    '        {"Manager", type text}, {"LCE", type text}, {"Age", Int64.Type}, {"Age_Bucket", type text},',
+    '        {"Experience_Yrs", Int64.Type}, {"Exp_Bucket", type text}, {"Qualification", type text},',
+    '        {"Total_Actions", Int64.Type}, {"Is_Actioned", Int64.Type}, {"Is_Pending", Int64.Type},',
+    '        {"Is_Single_Action", Int64.Type}, {"Is_Multi_Action", Int64.Type}, {"Connected_Calls", Int64.Type},',
+    '        {"Is_Unique_Connected", Int64.Type}, {"Is_Offered", Int64.Type}, {"Is_Interested", Int64.Type},',
+    '        {"Latest_Status", type text}, {"First_Action_Hrs", type number}, {"SLA_Bucket", type text},',
+    '        {"Followup_Days_Sum", type number}, {"Followup_Count", Int64.Type}, {"Time_To_Offer_Days", type number},',
+    '        {"DNC_Calls", Int64.Type}, {"PDE_Calls", Int64.Type}, {"CNC_Calls", Int64.Type}, {"CBL_Calls", Int64.Type}',
+    "    })",
+    "in",
+    "    Typed"
+  ];
+
+  const col = (name, dataType, summarizeBy = "none", formatString) => {
+    const c = { name, dataType, sourceColumn: name, summarizeBy };
+    if (formatString) c.formatString = formatString;
+    return c;
+  };
+
+  const meas = (name, expression, formatString = "#,0") => ({
+    name,
+    expression,
+    formatString
+  });
+
+  return {
+    name: "DV_Analytics_SemanticModel",
+    compatibilityLevel: 1567,
+    model: {
+      culture: "en-US",
+      defaultPowerBIDataSourceVersion: "powerBI_V3",
+      dataAccessOptions: {
+        legacyRedirects: true,
+        returnErrorValuesAsNull: true
+      },
+      tables: [
+        {
+          name: "Fact_Leads",
+          columns: [
+            col("Lead_ID", "string"),
+            col("Create_Date", "dateTime", "none", "yyyy-mm-dd"),
+            col("Month_Key", "string"),
+            col("Lead_Source", "string"),
+            col("Program", "string"),
+            col("Location", "string"),
+            col("Manager", "string"),
+            col("LCE", "string"),
+            col("Age", "int64", "average"),
+            col("Age_Bucket", "string"),
+            col("Experience_Yrs", "int64", "average"),
+            col("Exp_Bucket", "string"),
+            col("Qualification", "string"),
+            col("Total_Actions", "int64", "sum"),
+            col("Is_Actioned", "int64", "sum"),
+            col("Is_Pending", "int64", "sum"),
+            col("Is_Single_Action", "int64", "sum"),
+            col("Is_Multi_Action", "int64", "sum"),
+            col("Connected_Calls", "int64", "sum"),
+            col("Is_Unique_Connected", "int64", "sum"),
+            col("Is_Offered", "int64", "sum"),
+            col("Is_Interested", "int64", "sum"),
+            col("Latest_Status", "string"),
+            col("First_Action_Hrs", "double", "average", "0.0"),
+            col("SLA_Bucket", "string"),
+            col("Followup_Days_Sum", "double", "sum", "0.00"),
+            col("Followup_Count", "int64", "sum"),
+            col("Time_To_Offer_Days", "double", "average", "0.0"),
+            col("DNC_Calls", "int64", "sum"),
+            col("PDE_Calls", "int64", "sum"),
+            col("CNC_Calls", "int64", "sum"),
+            col("CBL_Calls", "int64", "sum")
+          ],
+          measures: [
+            meas("Unique Leads", "COUNTROWS(Fact_Leads)", "#,0"),
+            meas("Actioned Leads", "SUM(Fact_Leads[Is_Actioned])", "#,0"),
+            meas("Pending Leads", "SUM(Fact_Leads[Is_Pending])", "#,0"),
+            meas("Lead Coverage %", "DIVIDE([Actioned Leads], [Unique Leads], 0)", "0.0%"),
+            meas("Total Actions", "SUM(Fact_Leads[Total_Actions])", "#,0"),
+            meas("Avg Actions per Lead", "DIVIDE([Total Actions], [Unique Leads], 0)", "0.00"),
+            meas("Avg Actions per Actioned", "DIVIDE([Total Actions], [Actioned Leads], 0)", "0.00"),
+            meas("Connected Calls", "SUM(Fact_Leads[Connected_Calls])", "#,0"),
+            meas("Call Connection Rate %", "DIVIDE([Connected Calls], [Total Actions], 0)", "0.0%"),
+            meas("Unique Connected", "SUM(Fact_Leads[Is_Unique_Connected])", "#,0"),
+            meas("Interested Leads", "SUM(Fact_Leads[Is_Interested])", "#,0"),
+            meas("Offered Leads", "SUM(Fact_Leads[Is_Offered])", "#,0"),
+            meas("Offer Conversion %", "DIVIDE([Offered Leads], [Unique Leads], 0)", "0.00%"),
+            meas("Zero Action Leads", "SUM(Fact_Leads[Is_Pending])", "#,0"),
+            meas("Single Action Leads", "SUM(Fact_Leads[Is_Single_Action])", "#,0"),
+            meas("Multi Action Leads", "SUM(Fact_Leads[Is_Multi_Action])", "#,0"),
+            meas("Follow-up Coverage %", "DIVIDE([Multi Action Leads], [Actioned Leads], 0)", "0.0%"),
+            meas("Warm Pipeline", 'CALCULATE([Unique Leads], Fact_Leads[Latest_Status] IN { "Opportunity", "Interested", "Need Time" })', "#,0"),
+            meas("Avg First Action Hrs", "AVERAGE(Fact_Leads[First_Action_Hrs])", "0.0"),
+            meas("Avg Follow-up Days", "DIVIDE(SUM(Fact_Leads[Followup_Days_Sum]), SUM(Fact_Leads[Followup_Count]), 0)", "0.00"),
+            meas("Avg Time to Offer Days", "AVERAGE(Fact_Leads[Time_To_Offer_Days])", "0.0"),
+            meas("Fast Response Leads", 'CALCULATE([Actioned Leads], Fact_Leads[SLA_Bucket] IN { "<= 12 Hours", "> 12-24 Hours" })', "#,0"),
+            meas("APIDS Leads", 'CALCULATE([Unique Leads], Fact_Leads[Program] = "APIDS")', "#,0"),
+            meas("Core Age 25-35", 'CALCULATE([Unique Leads], Fact_Leads[Age_Bucket] = "25 - 35")', "#,0"),
+            meas("Core Exp 3-8", 'CALCULATE([Unique Leads], Fact_Leads[Exp_Bucket] = "3 - 8")', "#,0"),
+            meas("BTech Leads", 'CALCULATE([Unique Leads], Fact_Leads[Qualification] = "BTECH")', "#,0"),
+            meas("MBA Leads", 'CALCULATE([Unique Leads], Fact_Leads[Qualification] = "MBA")', "#,0"),
+            meas("BCom Leads", 'CALCULATE([Unique Leads], Fact_Leads[Qualification] = "BCOM")', "#,0"),
+            meas("MCA BCA Leads", 'CALCULATE([Unique Leads], Fact_Leads[Qualification] IN { "MCA", "BCA" })', "#,0"),
+            meas("Freshers Leads", 'CALCULATE([Unique Leads], Fact_Leads[Exp_Bucket] = "0")', "#,0"),
+            meas(
+              "Funnel Value",
+              "SWITCH(SELECTEDVALUE(Funnel_Stages[Stage_Order]), 1, [Unique Leads], 2, [Actioned Leads], 3, [Unique Connected], 4, [Interested Leads], 5, [Offered Leads])",
+              "#,0"
+            ),
+            meas(
+              "Call Status Count",
+              "SWITCH(SELECTEDVALUE(Call_Status_Types[Status_Order]), 1, SUM(Fact_Leads[DNC_Calls]), 2, SUM(Fact_Leads[PDE_Calls]), 3, SUM(Fact_Leads[CNC_Calls]), 4, SUM(Fact_Leads[CBL_Calls]))",
+              "#,0"
+            )
+          ],
+          partitions: [
+            {
+              name: "Fact_Leads",
+              mode: "import",
+              source: {
+                type: "m",
+                expression: mExpression
+              }
+            }
+          ]
+        },
+        {
+          name: "Funnel_Stages",
+          columns: [
+            col("Stage_Order", "int64", "none"),
+            { name: "Stage_Name", dataType: "string", sourceColumn: "Stage_Name", summarizeBy: "none", sortByColumn: "Stage_Order" }
+          ],
+          partitions: [
+            {
+              name: "Funnel_Stages",
+              mode: "import",
+              source: {
+                type: "m",
+                expression: [
+                  "let",
+                  '    Source = #table(type table [Stage_Order = Int64.Type, Stage_Name = text], {{1, "Leads Generated"}, {2, "Actioned Leads"}, {3, "Connected Leads"}, {4, "Interested Leads"}, {5, "Offered Leads"}})',
+                  "in",
+                  "    Source"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          name: "Call_Status_Types",
+          columns: [
+            col("Status_Order", "int64", "none"),
+            { name: "Call_Status", dataType: "string", sourceColumn: "Call_Status", summarizeBy: "none", sortByColumn: "Status_Order" }
+          ],
+          partitions: [
+            {
+              name: "Call_Status_Types",
+              mode: "import",
+              source: {
+                type: "m",
+                expression: [
+                  "let",
+                  '    Source = #table(type table [Status_Order = Int64.Type, Call_Status = text], {{1, "DNC (Did Not Connect)"}, {2, "PDE (Positive Discussion)"}, {3, "CNC (Could Not Connect)"}, {4, "CBL (Call Back Later)"}})',
+                  "in",
+                  "    Source"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      relationships: [],
+      annotations: [
+        { name: "PBI_QueryOrder", value: '["Fact_Leads","Funnel_Stages","Call_Status_Types"]' }
+      ]
+    }
+  };
+}
+
+function buildPowerBIReportJson(pal) {
+  let vidCounter = 1;
+  const nextId = pfx => `${pfx}_${String(vidCounter++).padStart(3, "0")}`;
+  const lit = v => ({ expr: { Literal: { Value: v } } });
+
+  const makeContainer = (x, y, w, h, z, singleVisual) => ({
+    x, y, z, width: w, height: h,
+    config: JSON.stringify({
+      name: nextId(singleVisual.visualType),
+      layouts: [{ id: 0, position: { x, y, z, width: w, height: h, tabOrder: z } }],
+      singleVisual
+    }),
+    filters: "[]"
+  });
+
+  const titleObj = text => ({
+    title: [{ properties: { show: lit("true"), text: lit(`'${text.replace(/'/g, "''")}'`) } }]
+  });
+
+  const colSel = (src, entity, prop) => ({
+    Column: { Expression: { SourceRef: { Source: src } }, Property: prop },
+    Name: `${entity}.${prop}`
+  });
+
+  const measSel = (src, entity, prop) => ({
+    Measure: { Expression: { SourceRef: { Source: src } }, Property: prop },
+    Name: `${entity}.${prop}`
+  });
+
+  const makeBanner = (title, subtitle) => makeContainer(12, 8, 502, 46, 100, {
+    visualType: "textbox",
+    drillFilterOtherVisuals: true,
+    objects: {
+      general: [{
+        properties: {
+          paragraphs: [
+            { textRuns: [{ value: title, textStyle: { fontWeight: "bold", fontSize: "13pt", color: pal.fg } }] },
+            { textRuns: [{ value: subtitle, textStyle: { fontSize: "8.5pt", color: pal.muted } }] }
+          ]
+        }
+      }]
+    },
+    vcObjects: { background: [{ properties: { show: lit("false") } }], border: [{ properties: { show: lit("false") } }] }
+  });
+
+  const makeSlicers = () => {
+    const specs = [
+      ["Month_Key", "Date Range", 524],
+      ["Program", "Program", 676],
+      ["Location", "Location", 828],
+      ["Manager", "Manager", 980],
+      ["LCE", "LCE", 1132]
+    ];
+    return specs.map(([colName, label, x], idx) => makeContainer(x, 8, 144, 46, 200 + idx * 10, {
+      visualType: "slicer",
+      projections: { Values: [{ queryRef: `Fact_Leads.${colName}`, active: true }] },
+      prototypeQuery: {
+        Version: 2,
+        From: [{ Name: "f", Entity: "Fact_Leads", Type: 0 }],
+        Select: [colSel("f", "Fact_Leads", colName)]
+      },
+      objects: {
+        data: [{ properties: { mode: lit("'Dropdown'") } }],
+        header: [{ properties: { show: lit("true"), text: lit(`'${label}'`) } }]
+      },
+      vcObjects: { title: [{ properties: { show: lit("false") } }] }
+    }));
+  };
+
+  const makeCard = (x, y, w, h, z, measureName, label) => makeContainer(x, y, w, h, z, {
+    visualType: "card",
+    projections: { Values: [{ queryRef: `Fact_Leads.${measureName}` }] },
+    prototypeQuery: {
+      Version: 2,
+      From: [{ Name: "f", Entity: "Fact_Leads", Type: 0 }],
+      Select: [measSel("f", "Fact_Leads", measureName)]
+    },
+    vcObjects: titleObj(label || measureName)
+  });
+
+  const makeCatChart = (visualType, x, y, w, h, z, title, catEntity, catCol, measures) => {
+    const from = [{ Name: "f", Entity: "Fact_Leads", Type: 0 }];
+    const catSrc = catEntity === "Fact_Leads" ? "f" : "d";
+    if (catEntity !== "Fact_Leads") from.push({ Name: "d", Entity: catEntity, Type: 0 });
+    return makeContainer(x, y, w, h, z, {
+      visualType,
+      projections: {
+        Category: [{ queryRef: `${catEntity}.${catCol}`, active: true }],
+        Y: measures.map(mName => ({ queryRef: `Fact_Leads.${mName}` }))
+      },
+      prototypeQuery: {
+        Version: 2,
+        From: from,
+        Select: [
+          colSel(catSrc, catEntity, catCol),
+          ...measures.map(mName => measSel("f", "Fact_Leads", mName))
+        ]
+      },
+      vcObjects: titleObj(title)
+    });
+  };
+
+  const makeTable = (x, y, w, h, z, title, catCol, measures) => makeContainer(x, y, w, h, z, {
+    visualType: "tableEx",
+    projections: {
+      Values: [
+        { queryRef: `Fact_Leads.${catCol}` },
+        ...measures.map(mName => ({ queryRef: `Fact_Leads.${mName}` }))
+      ]
+    },
+    prototypeQuery: {
+      Version: 2,
+      From: [{ Name: "f", Entity: "Fact_Leads", Type: 0 }],
+      Select: [
+        colSel("f", "Fact_Leads", catCol),
+        ...measures.map(mName => measSel("f", "Fact_Leads", mName))
+      ]
+    },
+    vcObjects: titleObj(title)
+  });
+
+  const makePage = (id, displayName, title, subtitle, top5, sub4, visuals) => {
+    const kpi5X = [12, 265, 518, 771, 1024];
+    const sub4X = [12, 329, 646, 963];
+    return {
+      name: id,
+      displayName,
+      displayOption: 1,
+      width: 1280,
+      height: 720,
+      config: "{}",
+      filters: "[]",
+      visualContainers: [
+        makeBanner(title, subtitle),
+        ...makeSlicers(),
+        ...top5.map(([mName, lbl], i) => makeCard(kpi5X[i], 62, 242, 86, 300 + i * 10, mName, lbl)),
+        ...sub4.map(([mName, lbl], i) => makeCard(sub4X[i], 156, 306, 72, 400 + i * 10, mName, lbl)),
+        ...visuals
+      ]
+    };
+  };
+
+  const sections = [
+    // PAGE 1: LEAD SOURCE & PERFORMANCE
+    makePage(
+      "ReportSection_Source",
+      "1. Lead Source & Perf",
+      "DV Analytics · Lead Source & Performance Analysis",
+      "Channel attribution, program split, final disposition status & conversion funnel",
+      [
+        ["Unique Leads", "Unique Leads"],
+        ["Actioned Leads", "Actioned Leads"],
+        ["Pending Leads", "Pending Leads"],
+        ["Total Actions", "Total Actions"],
+        ["Offered Leads", "Offered Leads"]
+      ],
+      [
+        ["Call Connection Rate %", "Call Connection Rate"],
+        ["Unique Connected", "Unique Connected"],
+        ["Interested Leads", "Interested Leads"],
+        ["APIDS Leads", "Top Program (APIDS)"]
+      ],
+      [
+        makeCatChart("clusteredColumnChart", 12, 236, 460, 234, 500, "Leads by Source (Unique vs Actioned)", "Fact_Leads", "Lead_Source", ["Unique Leads", "Actioned Leads"]),
+        makeCatChart("donutChart", 482, 236, 360, 234, 510, "Leads by Program", "Fact_Leads", "Program", ["Unique Leads"]),
+        makeTable(852, 236, 416, 234, 520, "Source Performance Table", "Lead_Source", ["Unique Leads", "Actioned Leads", "Unique Connected", "Offered Leads", "Offer Conversion %"]),
+        makeCatChart("lineChart", 12, 478, 412, 232, 530, "Monthly Leads Trend", "Fact_Leads", "Month_Key", ["Unique Leads"]),
+        makeCatChart("funnel", 434, 478, 412, 232, 540, "Lead Conversion Funnel", "Funnel_Stages", "Stage_Name", ["Funnel Value"]),
+        makeCatChart("clusteredBarChart", 856, 478, 412, 232, 550, "Final Status Distribution", "Fact_Leads", "Latest_Status", ["Unique Leads"])
+      ]
+    ),
+
+    // PAGE 2: SALES TEAM PERFORMANCE
+    makePage(
+      "ReportSection_Team",
+      "2. Sales Team Perf",
+      "DV Analytics · Sales Team Performance Analysis",
+      "Manager-wise & LCE-wise lead coverage, offer conversion rates & follow-up effectiveness",
+      [
+        ["Unique Leads", "Assigned Leads"],
+        ["Actioned Leads", "Actioned Leads"],
+        ["Pending Leads", "Pending Leads"],
+        ["Unique Connected", "Unique Connected"],
+        ["Offered Leads", "Offered Leads"]
+      ],
+      [
+        ["Zero Action Leads", "Zero-Action Leads"],
+        ["Single Action Leads", "Single-Action Leads"],
+        ["Multi Action Leads", "Multiple-Action Leads"],
+        ["Warm Pipeline", "Active Warm Pipeline"]
+      ],
+      [
+        makeCatChart("clusteredColumnChart", 12, 236, 460, 234, 600, "Manager-wise Assigned vs Actioned", "Fact_Leads", "Manager", ["Unique Leads", "Actioned Leads"]),
+        makeCatChart("donutChart", 482, 236, 360, 234, 610, "Offers by Manager", "Fact_Leads", "Manager", ["Offered Leads"]),
+        makeTable(852, 236, 416, 234, 620, "LCE-wise Performance Table", "LCE", ["Unique Leads", "Actioned Leads", "Unique Connected", "Offered Leads", "Offer Conversion %"]),
+        makeCatChart("lineChart", 12, 478, 412, 232, 630, "LCE Offer Conversion Rate (%)", "Fact_Leads", "LCE", ["Offer Conversion %"]),
+        makeCatChart("funnel", 434, 478, 412, 232, 640, "Sales Conversion Funnel", "Funnel_Stages", "Stage_Name", ["Funnel Value"]),
+        makeCatChart("clusteredBarChart", 856, 478, 412, 232, 650, "Pipeline by Final Status", "Fact_Leads", "Latest_Status", ["Unique Leads"])
+      ]
+    ),
+
+    // PAGE 3: TRENDS & ACTION TIME
+    makePage(
+      "ReportSection_Trend",
+      "3. Trends & Action Time",
+      "DV Analytics · Trends & Action Time Performance",
+      "Monthly lead & action trends, first-response SLA buckets & follow-up cadence",
+      [
+        ["Unique Leads", "Unique Leads"],
+        ["Total Actions", "Total Actions"],
+        ["Avg First Action Hrs", "Avg First Action (Hrs)"],
+        ["Avg Follow-up Days", "Avg Follow-up (Days)"],
+        ["Avg Time to Offer Days", "Avg Time to Offer (Days)"]
+      ],
+      [
+        ["Avg Actions per Actioned", "Avg Actions / Actioned"],
+        ["Fast Response Leads", "Fast Response (<=24h)"],
+        ["Lead Coverage %", "Lead Coverage %"],
+        ["Follow-up Coverage %", "Follow-up Coverage %"]
+      ],
+      [
+        makeCatChart("clusteredColumnChart", 12, 236, 460, 234, 700, "Monthly Leads vs Total Actions", "Fact_Leads", "Month_Key", ["Unique Leads", "Total Actions"]),
+        makeCatChart("donutChart", 482, 236, 360, 234, 710, "First Action SLA Distribution", "Fact_Leads", "SLA_Bucket", ["Actioned Leads"]),
+        makeTable(852, 236, 416, 234, 720, "Action Time Summary by LCE", "LCE", ["Avg First Action Hrs", "Avg Follow-up Days", "Avg Actions per Lead", "Offered Leads"]),
+        makeCatChart("lineChart", 12, 478, 412, 232, 730, "Avg First Action Time by LCE (Hrs)", "Fact_Leads", "LCE", ["Avg First Action Hrs"]),
+        makeCatChart("clusteredBarChart", 434, 478, 412, 232, 740, "Avg Actions per Lead by LCE", "Fact_Leads", "LCE", ["Avg Actions per Lead"]),
+        makeCatChart("clusteredBarChart", 856, 478, 412, 232, 750, "Avg Follow-up Interval by LCE (Days)", "Fact_Leads", "LCE", ["Avg Follow-up Days"])
+      ]
+    ),
+
+    // PAGE 4: DEMOGRAPHICS & FUNNEL
+    makePage(
+      "ReportSection_Demographics",
+      "4. Demographics & Funnel",
+      "DV Analytics · Lead Demographics & Qualification Profile",
+      "Age group cohorts, work experience distribution & academic background breakdown",
+      [
+        ["Unique Leads", "Total Profiled Leads"],
+        ["Core Age 25-35", "Core Age (25-35 yrs)"],
+        ["Core Exp 3-8", "Core Exp (3-8 yrs)"],
+        ["BTech Leads", "Top Degree (BTech)"],
+        ["Offered Leads", "Offered Candidates"]
+      ],
+      [
+        ["MBA Leads", "MBA Graduates"],
+        ["BCom Leads", "BCom Graduates"],
+        ["MCA BCA Leads", "MCA / BCA Tech"],
+        ["Freshers Leads", "Freshers (0 Yrs Exp)"]
+      ],
+      [
+        makeCatChart("clusteredColumnChart", 12, 236, 460, 234, 800, "Leads by Experience (Years)", "Fact_Leads", "Exp_Bucket", ["Unique Leads"]),
+        makeCatChart("donutChart", 482, 236, 360, 234, 810, "Leads by Age Group", "Fact_Leads", "Age_Bucket", ["Unique Leads"]),
+        makeTable(852, 236, 416, 234, 820, "Leads by Highest Qualification", "Qualification", ["Unique Leads", "Offer Conversion %"]),
+        makeCatChart("lineChart", 12, 478, 412, 232, 830, "Age Distribution Curve", "Fact_Leads", "Age_Bucket", ["Unique Leads"]),
+        makeCatChart("funnel", 434, 478, 412, 232, 840, "Conversion Funnel", "Funnel_Stages", "Stage_Name", ["Funnel Value"]),
+        makeCatChart("clusteredBarChart", 856, 478, 412, 232, 850, "Call Status Breakdown", "Call_Status_Types", "Call_Status", ["Call Status Count"])
+      ]
+    )
+  ];
+
+  return {
+    config: JSON.stringify({
+      version: "5.59",
+      themeCollection: {
+        baseTheme: { name: "CY24SU10", version: "5.59", type: 2 },
+        customTheme: { name: "DV_Analytics_Theme.json", version: "5.59", type: 1 }
+      },
+      activeSectionIndex: 0,
+      defaultDrillFilterOtherVisuals: true,
+      settings: {
+        useNewFilterPaneExperience: true,
+        allowChangeFilterTypes: true
+      }
+    }),
+    layoutOptimization: 0,
+    resourcePackages: [
+      {
+        resourcePackage: {
+          disabled: false,
+          items: [{ name: "CY24SU10", path: "BaseThemes/CY24SU10.json", type: 202 }],
+          name: "SharedResources",
+          type: 2
+        }
+      },
+      {
+        resourcePackage: {
+          disabled: false,
+          items: [{ name: "DV_Analytics_Theme.json", path: "DV_Analytics_Theme.json", type: 201 }],
+          name: "RegisteredResources",
+          type: 1
+        }
+      }
+    ],
+    sections
+  };
+}
+
+async function exportForPowerBI() {
+  if (typeof XLSX === "undefined") {
+    showToast("Spreadsheet engine still loading — please try again.");
+    return;
+  }
+  const leads = getFilteredLeads();
+  const m = computeMetrics(leads);
+  const stamp = new Date().toISOString().slice(0, 10);
+  const activeTheme = document.documentElement.getAttribute("data-theme") || "navy";
+
+  const factRows = leads.map(r => ({
+    Lead_ID: r[0],
+    Create_Date: `${r[1]}-01`,
+    Month_Key: r[1],
+    Lead_Source: r[2],
+    Program: r[7],
+    Location: r[6],
+    Manager: r[8],
+    LCE: r[9],
+    Age: r[3],
+    Age_Bucket: getAgeBucket(r[3]),
+    Experience_Yrs: r[4],
+    Exp_Bucket: getExpBucket(r[4]),
+    Qualification: r[5],
+    Total_Actions: r[10],
+    Is_Actioned: r[10] > 0 ? 1 : 0,
+    Is_Pending: r[10] === 0 ? 1 : 0,
+    Is_Single_Action: r[10] === 1 ? 1 : 0,
+    Is_Multi_Action: r[10] > 1 ? 1 : 0,
+    Connected_Calls: r[11],
+    Is_Unique_Connected: r[12] ? 1 : 0,
+    Is_Offered: r[13] ? 1 : 0,
+    Is_Interested: r[14] === "Interested" ? 1 : 0,
+    Latest_Status: r[14],
+    First_Action_Hrs: r[15],
+    SLA_Bucket: getSlaBucket(r[15]),
+    Followup_Days_Sum: r[16],
+    Followup_Count: r[17],
+    Time_To_Offer_Days: r[18],
+    DNC_Calls: r[19],
+    PDE_Calls: r[20],
+    CNC_Calls: r[21],
+    CBL_Calls: r[22]
+  }));
+
+  // Build bonus Excel Star-Schema backup workbook
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Filtered_Leads");
-  XLSX.writeFile(wb, `DV_Analytics_Leads_Export_${new Date().toISOString().slice(0,10)}.xlsx`);
-  showToast(`Exported ${fmtInt(leads.length)} filtered leads to Excel!`);
+  const wsFact = XLSX.utils.json_to_sheet(factRows.length ? factRows : [{ Lead_ID: "No Data" }]);
+  autoFitSheet(wsFact, factRows.length ? factRows : [{ Lead_ID: "No Data" }]);
+  XLSX.utils.book_append_sheet(wb, wsFact, "Fact_Leads");
+
+  const kpiSnap = [
+    { Metric: "Unique Leads", Value: m.uniqueLeads },
+    { Metric: "Actioned Leads", Value: m.actionedLeads },
+    { Metric: "Pending Leads", Value: m.pendingLeads },
+    { Metric: "Lead Coverage %", Value: Number(m.leadCoverage.toFixed(2)) },
+    { Metric: "Total Actions", Value: m.totalActions },
+    { Metric: "Connected Calls", Value: m.connectedCalls },
+    { Metric: "Call Connection Rate %", Value: Number(m.callConnRate.toFixed(2)) },
+    { Metric: "Unique Connected", Value: m.uniqueConnected },
+    { Metric: "Interested Leads", Value: m.interestedLeads },
+    { Metric: "Offered Leads", Value: m.offeredLeads },
+    { Metric: "Offer Conversion %", Value: Number(m.offerConvRate.toFixed(2)) },
+    { Metric: "Avg First Action Hrs", Value: Number(m.avgFirstHrs.toFixed(2)) },
+    { Metric: "Avg Follow-up Interval Days", Value: Number(m.avgFuDays.toFixed(2)) },
+    { Metric: "Avg Time to Offer Days", Value: Number(m.avgTtoDays.toFixed(2)) }
+  ];
+  const wsKpi = XLSX.utils.json_to_sheet(kpiSnap);
+  autoFitSheet(wsKpi, kpiSnap);
+  XLSX.utils.book_append_sheet(wb, wsKpi, "KPI_Validation");
+
+  // Matching Power BI Custom Theme JSON
+  const themePalettes = {
+    navy: { name: "DV Analytics - Midnight Navy", bg: "#021022", card: "#071a32", fg: "#f7faff", muted: "#9fb4cf", accent: "#2587ff", border: "#164c7d", dataColors: ["#2587ff", "#ffad2f", "#15dda0", "#844cff", "#ff4f7c", "#16cfd4", "#78a6d8"] },
+    light: { name: "DV Analytics - Executive Light", bg: "#edf2f7", card: "#ffffff", fg: "#0f172a", muted: "#64748b", accent: "#2563eb", border: "#cbd5e1", dataColors: ["#2563eb", "#d97706", "#0d9488", "#7c3aed", "#e11d48", "#0284c7", "#475569"] },
+    black: { name: "DV Analytics - Pitch Black", bg: "#000000", card: "#0e0e0e", fg: "#ffffff", muted: "#a3a3a3", accent: "#38bdf8", border: "#262626", dataColors: ["#38bdf8", "#f59e0b", "#22c55e", "#a855f7", "#ef4444", "#06b6d4", "#737373"] },
+    "black-gold": { name: "DV Analytics - Black & Gold", bg: "#050402", card: "#140f05", fg: "#fffbeb", muted: "#eab308", accent: "#fbbf24", border: "#4f3d14", dataColors: ["#fbbf24", "#d97706", "#22c55e", "#f59e0b", "#f43f5e", "#facc15", "#a16207"] }
+  };
+  const pal = themePalettes[activeTheme] || themePalettes.navy;
+  const pbiThemeJson = JSON.stringify({
+    name: pal.name,
+    dataColors: pal.dataColors,
+    background: pal.bg,
+    foreground: pal.fg,
+    tableAccent: pal.accent,
+    good: "#15dda0",
+    neutral: "#ffad2f",
+    bad: "#ff4f7c",
+    textClasses: {
+      callout: { color: pal.fg, fontFace: "Segoe UI Semibold", fontSize: 18 },
+      title: { color: pal.fg, fontFace: "Segoe UI Semibold", fontSize: 10 },
+      header: { color: pal.fg, fontFace: "Segoe UI Semibold", fontSize: 9.5 },
+      label: { color: pal.muted, fontFace: "Segoe UI", fontSize: 8.5 }
+    },
+    visualStyles: {
+      "*": {
+        "*": {
+          background: [{ color: { solid: { color: pal.card } }, transparency: 0 }],
+          border: [{ color: { solid: { color: pal.border } }, show: true, radius: 8 }]
+        }
+      },
+      page: {
+        "*": {
+          background: [{ color: { solid: { color: pal.bg } }, transparency: 0 }]
+        }
+      }
+    }
+  }, null, 2);
+
+  if (typeof JSZip !== "undefined") {
+    try {
+      setExportOverlay(true, "Building Power BI Dashboard (.pbip)…", "Packing 4-page dashboard visuals, 32 DAX measures & embedded data");
+
+      // Serialize filtered Fact_Leads to compressed CSV embedded inside model.bim
+      const cols = factRows.length ? Object.keys(factRows[0]) : [
+        "Lead_ID","Create_Date","Month_Key","Lead_Source","Program","Location","Manager","LCE",
+        "Age","Age_Bucket","Experience_Yrs","Exp_Bucket","Qualification","Total_Actions","Is_Actioned",
+        "Is_Pending","Is_Single_Action","Is_Multi_Action","Connected_Calls","Is_Unique_Connected",
+        "Is_Offered","Is_Interested","Latest_Status","First_Action_Hrs","SLA_Bucket",
+        "Followup_Days_Sum","Followup_Count","Time_To_Offer_Days","DNC_Calls","PDE_Calls","CNC_Calls","CBL_Calls"
+      ];
+      const csvLines = [cols.join(",")];
+      factRows.forEach(row => csvLines.push(cols.map(c => csvEscape(row[c])).join(",")));
+      const encodedPayload = await compressTextToBase64(csvLines.join("\n"));
+
+      const pbipRoot = {
+        $schema: "https://developer.microsoft.com/json-schemas/fabric/pbip/pbipProperties/1.0.0/schema.json",
+        version: "1.0",
+        artifacts: [{ report: { path: "DV_Analytics_Dashboard.Report" } }],
+        settings: { enableAutoRecovery: true }
+      };
+
+      const definitionPbir = {
+        version: "1.0",
+        datasetReference: {
+          byPath: { path: "../DV_Analytics_Dashboard.SemanticModel" },
+          byConnection: null
+        }
+      };
+
+      const definitionPbism = {
+        version: "1.0",
+        settings: {}
+      };
+
+      const modelBim = buildPowerBIModelBim(factRows, encodedPayload);
+      const reportJson = buildPowerBIReportJson(pal);
+
+      const readmeTxt = `DV ANALYTICS - SAME 4-PAGE POWER BI DASHBOARD (.PBIP -> .PBIX)
+==============================================================
+Generated: ${new Date().toLocaleString()}
+Filtered Leads Embedded: ${fmtInt(leads.length)}
+Active Slicers Snapshot: ${getActiveFilterText()}
+Matched Theme: ${pal.name}
+
+WHAT IS INSIDE THIS ZIP:
+- DV_Analytics_Dashboard.pbip              -> Double-click to open the exact 4-page dashboard in Power BI Desktop!
+- DV_Analytics_Dashboard.Report/           -> All 4 dashboard pages (KPI cards, bar/column charts, donuts, line charts, funnels, tables, slicers) + matching custom theme
+- DV_Analytics_Dashboard.SemanticModel/    -> Complete Semantic Model with all ${fmtInt(leads.length)} filtered leads embedded + 32 DAX measures
+- DV_Analytics_PowerBI_Model.xlsx          -> Optional Excel data backup for validation
+
+HOW TO OPEN & SAVE AS .PBIX (3 EASY STEPS):
+-------------------------------------------
+1. Right-click this ZIP -> "Extract All..." into any folder on your PC.
+2. Double-click "DV_Analytics_Dashboard.pbip" to open the full 4-page interactive dashboard in Power BI Desktop.
+   (If prompted on first open, click "Refresh" on the Home ribbon to load all ${fmtInt(leads.length)} embedded leads into visuals.)
+3. To save as a single .pbix file: click File -> Save As -> choose "Power BI files (*.pbix)" -> Save!
+
+NOTE: Power BI Desktop is required to compile Microsoft's proprietary binary VertiPaq DataModel inside .pbix files;
+this .pbip project is Microsoft's official open format that builds the exact same dashboard natively and exports to .pbix in 1 click.
+`;
+
+      const zip = new JSZip();
+      zip.file("DV_Analytics_Dashboard.pbip", JSON.stringify(pbipRoot, null, 2));
+      zip.file("DV_Analytics_Dashboard.Report/definition.pbir", JSON.stringify(definitionPbir, null, 2));
+      zip.file("DV_Analytics_Dashboard.Report/report.json", JSON.stringify(reportJson, null, 2));
+      zip.file("DV_Analytics_Dashboard.Report/StaticResources/RegisteredResources/DV_Analytics_Theme.json", pbiThemeJson);
+      zip.file("DV_Analytics_Dashboard.SemanticModel/definition.pbism", JSON.stringify(definitionPbism, null, 2));
+      zip.file("DV_Analytics_Dashboard.SemanticModel/model.bim", JSON.stringify(modelBim, null, 2));
+      zip.file("DV_Analytics_PowerBI_Model.xlsx", XLSX.write(wb, { bookType: "xlsx", type: "array" }));
+      zip.file("README_Open_And_Save_As_PBIX.txt", readmeTxt);
+
+      const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE" });
+      triggerBlobDownload(blob, `DV_Analytics_PowerBI_Dashboard_PBIP_${stamp}.zip`);
+      showToast(`Exported 4-page Power BI Project (.pbip -> .pbix) with ${fmtInt(leads.length)} leads!`);
+    } catch (err) {
+      console.error("Power BI Export Error:", err);
+      showToast("Power BI zip error — downloading Excel model fallback.");
+      XLSX.writeFile(wb, `DV_Analytics_PowerBI_Model_${stamp}.xlsx`);
+    } finally {
+      setExportOverlay(false);
+    }
+  } else {
+    XLSX.writeFile(wb, `DV_Analytics_PowerBI_Model_${stamp}.xlsx`);
+    showToast(`Exported Power BI Excel model (${fmtInt(leads.length)} leads)!`);
+  }
+}
+
+// 3. EXACT SAME-DASHBOARD PDF EXPORT (Current Page or All 4 Pages)
+const PDF_THEME_BG = {
+  navy: { hex: "#021022", rgb: [2, 16, 34] },
+  light: { hex: "#edf2f7", rgb: [237, 242, 247] },
+  black: { hex: "#000000", rgb: [0, 0, 0] },
+  "black-gold": { hex: "#050402", rgb: [5, 4, 2] }
+};
+
+const DASHBOARD_PAGES = [
+  { tab: "source", name: "Page 1: Lead Source & Performance" },
+  { tab: "team", name: "Page 2: Sales Team Performance" },
+  { tab: "trend", name: "Page 3: Trends & Action Time" },
+  { tab: "demographics", name: "Page 4: Demographics & Funnel" }
+];
+
+const nextPaint = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 140))));
+
+async function exportDashboardToPDF(mode = "current") {
+  const hasPdfLibs = typeof window.html2canvas !== "undefined" && window.jspdf && typeof window.jspdf.jsPDF !== "undefined";
+  if (!hasPdfLibs) {
+    document.getElementById("pdfActiveFiltersText").textContent = getActiveFilterText();
+    document.getElementById("pdfTimestampText").textContent = `Generated: ${new Date().toLocaleString()}`;
+    showToast("Opening browser Print / Save as PDF dialog…");
+    setTimeout(() => window.print(), 150);
+    return;
+  }
+
+  const originalTab = currentTab;
+  const origScrollX = window.scrollX;
+  const origScrollY = window.scrollY;
+  const activeTheme = document.documentElement.getAttribute("data-theme") || "navy";
+  const themeBg = PDF_THEME_BG[activeTheme] || PDF_THEME_BG.navy;
+  const stamp = new Date().toISOString().slice(0, 10);
+  const pagesToCapture = mode === "all"
+    ? DASHBOARD_PAGES
+    : [DASHBOARD_PAGES.find(p => p.tab === currentTab) || DASHBOARD_PAGES[0]];
+
+  try {
+    setExportOverlay(
+      true,
+      mode === "all" ? "Generating 4-Page Dashboard PDF…" : "Generating Dashboard PDF…",
+      "Preparing high-resolution layout snapshot"
+    );
+
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4", compress: true });
+    const pageW = pdf.internal.pageSize.getWidth();
+    const pageH = pdf.internal.pageSize.getHeight();
+    const margin = 4;
+    const maxW = pageW - margin * 2;
+    const maxH = pageH - margin * 2;
+
+    document.body.classList.add("pdf-export-mode");
+    const mainEl = document.querySelector("main");
+
+    for (let i = 0; i < pagesToCapture.length; i++) {
+      const pg = pagesToCapture[i];
+      setExportOverlay(
+        true,
+        mode === "all" ? `Exporting Page ${i + 1} of ${pagesToCapture.length}…` : "Capturing Dashboard…",
+        pg.name
+      );
+
+      currentTab = pg.tab;
+      renderDashboard();
+      document.getElementById("pdfActiveFiltersText").textContent = getActiveFilterText();
+      document.getElementById("pdfTimestampText").textContent =
+        `Generated: ${new Date().toLocaleString()}${pagesToCapture.length > 1 ? `  •  Page ${i + 1} of ${pagesToCapture.length}` : ""}`;
+
+      window.scrollTo(0, 0);
+      await nextPaint();
+
+      const canvas = await window.html2canvas(mainEl, {
+        scale: 2,
+        useCORS: true,
+        logging: false,
+        backgroundColor: themeBg.hex,
+        windowWidth: 1440,
+        scrollX: 0,
+        scrollY: 0
+      });
+
+      const imgData = canvas.toDataURL("image/png");
+      const ratio = Math.min(maxW / canvas.width, maxH / canvas.height);
+      const drawW = canvas.width * ratio;
+      const drawH = canvas.height * ratio;
+      const offsetX = (pageW - drawW) / 2;
+      const offsetY = (pageH - drawH) / 2;
+
+      if (i > 0) pdf.addPage("a4", "landscape");
+      pdf.setFillColor(themeBg.rgb[0], themeBg.rgb[1], themeBg.rgb[2]);
+      pdf.rect(0, 0, pageW, pageH, "F");
+      pdf.addImage(imgData, "PNG", offsetX, offsetY, drawW, drawH, undefined, "FAST");
+    }
+
+    const fileName = mode === "all"
+      ? `DV_Analytics_Full_4Page_Dashboard_${stamp}.pdf`
+      : `DV_Analytics_${originalTab}_Dashboard_${stamp}.pdf`;
+    pdf.save(fileName);
+    showToast(mode === "all" ? "Exported all 4 dashboard pages to PDF!" : "Exported current dashboard to PDF!");
+  } catch (err) {
+    console.error("PDF Export Error:", err);
+    showToast("PDF capture failed: " + (err.message || "try browser Print to PDF"));
+  } finally {
+    document.body.classList.remove("pdf-export-mode");
+    currentTab = originalTab;
+    document.querySelectorAll("#sidebarNav div").forEach(n => n.classList.toggle("active", n.dataset.tab === originalTab));
+    renderDashboard();
+    window.scrollTo(origScrollX, origScrollY);
+    setExportOverlay(false);
+  }
+}
+
+// Wire Export Dropdown & Bottom Export Center Buttons
+function handleExportAction(type) {
+  exportMenu.classList.add("hidden");
+  if (type === "excel") exportToExcel();
+  else if (type === "powerbi") exportForPowerBI();
+  else if (type === "pdf-current") exportDashboardToPDF("current");
+  else if (type === "pdf-all") exportDashboardToPDF("all");
+}
+
+document.querySelectorAll(".export-item").forEach(item => {
+  item.addEventListener("click", () => handleExportAction(item.dataset.export));
 });
+document.getElementById("exportDataBtn").addEventListener("click", () => handleExportAction("excel"));
+document.getElementById("exportPowerBiBtn").addEventListener("click", () => handleExportAction("powerbi"));
+document.getElementById("exportPdfCurrentBtn").addEventListener("click", () => handleExportAction("pdf-current"));
+document.getElementById("exportPdfAllBtn").addEventListener("click", () => handleExportAction("pdf-all"));
 
 // Upload Excel Modal
 const uploadModal = document.getElementById("uploadModal");
