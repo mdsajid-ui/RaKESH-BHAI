@@ -1275,32 +1275,44 @@ tr.highlight-total {
   width: fit-content;
 }
 .pdf-export-mode * { transition: none !important; animation: none !important; }
-.pdf-export-mode,
-.pdf-export-mode body {
+html.pdf-export-mode,
+html.pdf-export-mode body {
   height: auto !important;
+  min-height: 0 !important;
   overflow: visible !important;
 }
-.pdf-export-mode .app {
+html.pdf-export-mode .app {
   display: block !important;
-  width: 1380px !important;
+  width: 1420px !important;
   height: auto !important;
   overflow: visible !important;
 }
-.pdf-export-mode aside,
-.pdf-export-mode .btn-sidebar-toggle,
-.pdf-export-mode .sidebar-backdrop { display: none !important; }
-.pdf-export-mode main {
-  width: 1380px !important;
-  max-width: 1380px !important;
+html.pdf-export-mode aside,
+html.pdf-export-mode .btn-sidebar-toggle,
+html.pdf-export-mode .sidebar-backdrop,
+html.pdf-export-mode .sc-hint { display: none !important; }
+html.pdf-export-mode main {
+  width: 1420px !important;
+  max-width: 1420px !important;
   height: auto !important;
+  min-height: 0 !important;
   overflow: visible !important;
+  padding: 12px 16px 14px !important;
+  gap: 8px !important;
   background: var(--bg-app) !important;
 }
-.pdf-export-mode .cards5 { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
-.pdf-export-mode .smallcards { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
-.pdf-export-mode .grid1 { grid-template-columns: 1.45fr 1.1fr 1.2fr !important; }
-.pdf-export-mode .grid2 { grid-template-columns: 1fr 1fr 1fr !important; }
-.pdf-export-mode .grid3 { grid-template-columns: 1.15fr 1fr 1.15fr !important; }
+html.pdf-export-mode .kpi { min-height: 82px !important; padding: 9px 11px !important; }
+html.pdf-export-mode .small { min-height: 62px !important; padding: 7px 10px !important; }
+html.pdf-export-mode .panel { min-height: 196px !important; padding: 10px 12px !important; }
+html.pdf-export-mode .grid3 .panel { min-height: 158px !important; }
+html.pdf-export-mode .chart { height: 156px !important; }
+html.pdf-export-mode .bars { height: 138px !important; }
+html.pdf-export-mode .linechart { height: 148px !important; }
+html.pdf-export-mode .cards5 { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
+html.pdf-export-mode .smallcards { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+html.pdf-export-mode .grid1 { grid-template-columns: 1.45fr 1.1fr 1.2fr !important; }
+html.pdf-export-mode .grid2 { grid-template-columns: 1fr 1fr 1fr !important; }
+html.pdf-export-mode .grid3 { grid-template-columns: 1.15fr 1fr 1.15fr !important; }
 
 .export-overlay {
   position: fixed;
@@ -4207,6 +4219,8 @@ async function exportDashboardToPDF(mode = "current") {
   const originalTab = currentTab;
   const origScrollX = window.scrollX;
   const origScrollY = window.scrollY;
+  const mainEl = document.querySelector("main");
+  const origMainScrollTop = mainEl ? mainEl.scrollTop : 0;
   const activeTheme = document.documentElement.getAttribute("data-theme") || "navy";
   const themeBg = PDF_THEME_BG[activeTheme] || PDF_THEME_BG.navy;
   const stamp = new Date().toISOString().slice(0, 10);
@@ -4225,12 +4239,11 @@ async function exportDashboardToPDF(mode = "current") {
     const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4", compress: true });
     const pageW = pdf.internal.pageSize.getWidth();
     const pageH = pdf.internal.pageSize.getHeight();
-    const margin = 4;
+    const margin = 2;
     const maxW = pageW - margin * 2;
     const maxH = pageH - margin * 2;
 
-    const mainEl = document.querySelector("main");
-    const origMainScrollTop = mainEl.scrollTop;
+    document.documentElement.classList.add("pdf-export-mode");
     document.body.classList.add("pdf-export-mode");
 
     for (let i = 0; i < pagesToCapture.length; i++) {
@@ -4251,12 +4264,18 @@ async function exportDashboardToPDF(mode = "current") {
       window.scrollTo(0, 0);
       await nextPaint();
 
+      const capW = Math.max(1420, mainEl.scrollWidth);
+      const capH = Math.ceil(mainEl.scrollHeight);
+
       const canvas = await window.html2canvas(mainEl, {
         scale: 1.5,
         useCORS: true,
         logging: false,
         backgroundColor: themeBg.hex,
-        windowWidth: 1440,
+        width: capW,
+        height: capH,
+        windowWidth: capW,
+        windowHeight: capH + 40,
         scrollX: 0,
         scrollY: 0
       });
@@ -4283,12 +4302,13 @@ async function exportDashboardToPDF(mode = "current") {
     console.error("PDF Export Error:", err);
     showToast("PDF capture failed: " + (err.message || "try browser Print to PDF"));
   } finally {
+    document.documentElement.classList.remove("pdf-export-mode");
     document.body.classList.remove("pdf-export-mode");
     currentTab = originalTab;
     document.querySelectorAll("#sidebarNav .sb-nav-btn").forEach(n => n.classList.toggle("active", n.dataset.tab === originalTab));
     renderDashboard();
     const mainElRestore = document.querySelector("main");
-    if (mainElRestore) mainElRestore.scrollTop = 0;
+    if (mainElRestore) mainElRestore.scrollTop = origMainScrollTop;
     window.scrollTo(origScrollX, origScrollY);
     setExportOverlay(false);
   }
