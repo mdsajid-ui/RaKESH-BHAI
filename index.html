@@ -113,123 +113,459 @@
 }
 
 * { box-sizing: border-box; }
-body {
+html, body {
+  width: 100%;
+  height: 100%;
   margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+body {
   background: var(--body-bg);
   color: var(--text);
-  font-family: Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Arial, sans-serif;
-  overflow-x: hidden;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "SF Pro Text", Segoe UI, Roboto, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
   transition: background-color 0.25s, color 0.25s;
 }
 .app {
   width: 100%;
-  min-height: 100vh;
-  margin: auto;
-  display: grid;
-  grid-template-columns: 235px 1fr;
+  height: 100vh;
+  display: flex;
+  overflow: hidden;
   background: var(--bg-app);
 }
 
-/* SIDEBAR */
-aside {
-  border-right: 1px solid var(--sidebar-border);
-  padding: 18px 10px 14px;
-  background: var(--sidebar-bg);
+/* ================================================================
+   LMS-DEPLOMENTS STYLE COLLAPSIBLE FULL-HEIGHT SIDEBAR
+   ================================================================ */
+aside.sidebar {
+  width: 268px;
+  height: 100vh;
+  flex-shrink: 0;
+  background: linear-gradient(180deg, #081220 0%, #0d1d36 55%, #060c17 100%);
+  color: #e2e8f0;
+  border-right: 1px solid rgba(51, 65, 85, 0.55);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  z-index: 40;
+  user-select: none;
+  box-shadow: 4px 0 24px rgba(0, 0, 0, 0.35);
+  transition: width 0.28s cubic-bezier(0.4, 0, 0.2, 1), transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
 }
-.brand {
+[data-theme="black"] aside.sidebar {
+  background: linear-gradient(180deg, #060606 0%, #0e0e0e 55%, #030303 100%);
+  border-right-color: #1f1f1f;
+}
+[data-theme="black-gold"] aside.sidebar {
+  background: linear-gradient(180deg, #0d0a04 0%, #171106 55%, #070502 100%);
+  border-right-color: #3b2e0e;
+}
+aside.sidebar.collapsed {
+  width: 74px;
+}
+
+/* Top Brand & macOS Traffic Lights */
+.sb-header {
+  height: 60px;
+  padding: 0 14px;
   display: flex;
-  gap: 12px;
   align-items: center;
-  padding: 0 8px 16px;
-  border-bottom: 1px solid var(--brand-border);
+  gap: 10px;
+  border-bottom: 1px solid rgba(51, 65, 85, 0.55);
+  background: rgba(8, 18, 32, 0.72);
+  flex-shrink: 0;
 }
+aside.sidebar.collapsed .sb-header {
+  padding: 0 10px;
+  justify-content: center;
+  gap: 7px;
+}
+.mac-traffic-lights {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+aside.sidebar.collapsed .mac-traffic-lights {
+  flex-direction: column;
+  gap: 4px;
+}
+.mac-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  display: inline-block;
+  box-shadow: inset 0 1px 1px rgba(255,255,255,0.35), 0 1px 2px rgba(0,0,0,0.25);
+}
+aside.sidebar.collapsed .mac-dot { width: 7px; height: 7px; }
+.mac-dot.red { background: #ff5f56; border: 1px solid #e0443e; }
+.mac-dot.yellow { background: #ffbd2e; border: 1px solid #dea123; }
+.mac-dot.green { background: #27c93f; border: 1px solid #1aab29; }
+
 .logo {
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   border-radius: 9px;
   background: linear-gradient(135deg, #00337C, #FF6B00);
   display: grid;
   place-items: center;
-  font-size: 18px;
+  font-size: 15px;
   font-weight: 900;
   color: #fff;
-  letter-spacing: -1px;
+  letter-spacing: -0.8px;
+  flex-shrink: 0;
+  box-shadow: 0 3px 10px rgba(255, 107, 0, 0.3);
 }
-.brand b { font-size: 16.5px; }
-.brand small { display: block; color: var(--muted); font-size: 9.5px; margin-top: 2px; }
+.sb-brand-text { min-width: 0; overflow: hidden; }
+.sb-brand-text b { display: block; font-size: 14.5px; color: #fff; letter-spacing: -0.2px; white-space: nowrap; }
+.sb-brand-text small { display: block; color: #94a3b8; font-size: 9.5px; margin-top: 1px; white-space: nowrap; }
+
+/* Profile / Dataset Card (Matching LMS-DEPLOMENTS Card) */
+.sb-profile-wrap {
+  padding: 11px 12px;
+  border-bottom: 1px solid rgba(51, 65, 85, 0.55);
+  flex-shrink: 0;
+}
+.sb-profile-card {
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(15, 35, 71, 0.72), rgba(11, 23, 40, 0.85));
+  border: 1px solid rgba(71, 85, 105, 0.5);
+  padding: 10px 11px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
+}
+[data-theme="black"] .sb-profile-card { background: rgba(22, 22, 22, 0.85); border-color: #2a2a2a; }
+[data-theme="black-gold"] .sb-profile-card { background: rgba(34, 26, 8, 0.75); border-color: #4f3d14; }
+aside.sidebar.collapsed .sb-profile-wrap { padding: 10px 8px; }
+aside.sidebar.collapsed .sb-profile-card { padding: 8px 6px; display: flex; justify-content: center; }
+
+.sb-profile-top { display: flex; align-items: center; gap: 10px; }
+.sb-avatar-box {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #1d4ed8, #ea580c);
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 13px;
+  color: #fff;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.38);
+}
+.sb-online-dot {
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #10b981;
+  border: 2px solid #081220;
+}
+.sb-profile-meta { min-width: 0; flex: 1; }
+.sb-pill-orange {
+  display: inline-block;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(249, 115, 22, 0.14);
+  color: #fb923c;
+  border: 1px solid rgba(249, 115, 22, 0.28);
+  margin-bottom: 3px;
+}
+.sb-profile-meta h4 { margin: 0; font-size: 11.5px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-profile-meta p { margin: 2px 0 0; font-size: 10px; color: #94a3b8; }
+.sb-profile-foot {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(51, 65, 85, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  color: #94a3b8;
+}
+.sb-profile-foot b { color: #15dda0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 700; }
+
+/* Scrollable Navigation Area */
+.sb-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 10px 10px 14px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.25) transparent;
+}
+.sb-scroll::-webkit-scrollbar { width: 5px; }
+.sb-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 99px; }
+
+.sb-section-label {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  color: #64748b;
+  padding: 4px 10px 6px;
+}
 
 .nav {
-  margin-top: 12px;
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
-.nav div {
-  min-height: 40px;
+.sb-nav-btn {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: #cbd5e1;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.45px;
+  text-transform: uppercase;
+  cursor: pointer;
+  position: relative;
+  transition: all 0.18s ease;
+  text-align: left;
+}
+.sb-nav-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: #fff;
+}
+.sb-nav-btn:active { transform: scale(0.985); }
+.sb-nav-btn .sb-ico {
+  font-size: 15px;
+  width: 20px;
+  text-align: center;
+  flex-shrink: 0;
+  transition: transform 0.18s ease;
+}
+.sb-nav-btn:hover .sb-ico { transform: scale(1.12); }
+.sb-nav-btn .sb-text { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-nav-btn .sb-badge {
+  font-size: 9px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
+  background: rgba(249, 115, 22, 0.16);
+  color: #fb923c;
+  border: 1px solid rgba(249, 115, 22, 0.32);
+  flex-shrink: 0;
+}
+/* Active Pill — Exact LMS-DEPLOMENTS White Pill + DV Orange Left Bar */
+.sb-nav-btn.active {
+  background: linear-gradient(90deg, #ffffff 0%, #ffffff 70%, #f1f5f9 100%);
+  color: #0f172a;
+  font-weight: 800;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.35), inset 0 1px 0 #fff;
+}
+.sb-nav-btn.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 5px;
+  height: 22px;
+  border-radius: 0 6px 6px 0;
+  background: linear-gradient(180deg, #fb923c, #f97316, #f59e0b);
+  box-shadow: 0 0 10px rgba(234, 88, 12, 0.65);
+}
+.sb-nav-btn.active .sb-badge {
+  background: #e2e8f0;
+  color: #0f172a;
+  border-color: transparent;
+}
+
+/* Sidebar Divider & Import/Export Accordion Menu */
+.sb-divider {
+  height: 1px;
+  background: rgba(51, 65, 85, 0.55);
+  margin: 12px 6px;
+}
+.sb-io-toggle {
+  width: 100%;
+  border: 1px solid rgba(59, 130, 246, 0.35);
+  background: linear-gradient(180deg, rgba(29, 78, 216, 0.28), rgba(15, 35, 71, 0.55));
+  color: #dbeafe;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 6px 10px;
-  border-radius: 7px;
-  font-size: 12px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.45px;
+  text-transform: uppercase;
   cursor: pointer;
-  user-select: none;
-  transition: all .2s;
-  color: var(--nav-color);
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
 }
-.nav div:hover {
-  background: var(--nav-hover);
-  color: var(--text);
+.sb-io-toggle:hover {
+  border-color: rgba(249, 115, 22, 0.55);
+  color: #fff;
+  background: linear-gradient(180deg, rgba(37, 99, 235, 0.38), rgba(15, 35, 71, 0.72));
+}
+.sb-io-chevron {
+  margin-left: auto;
+  font-size: 11px;
+  transition: transform 0.22s ease;
+  color: #fb923c;
+}
+.sb-io-group.io-closed .sb-io-chevron { transform: rotate(-90deg); }
+.sb-io-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 6px;
+  padding-left: 4px;
+}
+.sb-io-group.io-closed .sb-io-list { display: none; }
+
+.sb-io-btn {
+  width: 100%;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.03);
+  color: #cbd5e1;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7.5px 9px;
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  text-align: left;
+}
+.sb-io-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(148, 163, 184, 0.22);
+  color: #fff;
   transform: translateX(2px);
 }
-.nav div.active {
-  background: linear-gradient(90deg, #1682ff, #713dff);
-  color: #fff;
-  font-weight: 600;
-  box-shadow: 0 0 14px rgba(22, 130, 255, 0.35);
-}
-.nav div .nav-tag {
-  margin-left: auto;
+.sb-io-btn .sb-io-main { flex: 1; min-width: 0; }
+.sb-io-btn .sb-io-main b { display: block; font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-io-btn .sb-io-main small { display: block; font-size: 9px; color: #94a3b8; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.sb-tag {
+  width: 30px;
+  height: 22px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
   font-size: 8.5px;
-  padding: 2px 6px;
-  border-radius: 5px;
-  background: rgba(21, 221, 160, 0.2);
-  color: var(--green);
-  font-weight: 700;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  flex-shrink: 0;
 }
-.motto {
-  margin-top: auto;
-  margin-bottom: 12px;
-  border: 1px solid var(--motto-border);
-  border-radius: 9px;
-  padding: 14px 10px;
-  line-height: 1.45;
-  font-size: 11px;
-  background: var(--motto-bg);
+.sb-tag.imp { background: rgba(37, 135, 255, 0.22); color: #60a5fa; border: 1px solid rgba(96, 165, 250, 0.4); }
+.sb-tag.xls { background: rgba(21, 160, 92, 0.22); color: #22c55e; border: 1px solid rgba(34, 197, 94, 0.4); }
+.sb-tag.pbi { background: rgba(242, 200, 17, 0.2); color: #facc15; border: 1px solid rgba(250, 204, 21, 0.45); }
+.sb-tag.pdf { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.45); }
+.sb-tag.all { background: rgba(132, 76, 255, 0.24); color: #c084fc; border: 1px solid rgba(192, 132, 252, 0.45); }
+
+/* Collapsed Sidebar Rail Overrides */
+aside.sidebar.collapsed .sb-brand-text,
+aside.sidebar.collapsed .sb-profile-meta,
+aside.sidebar.collapsed .sb-profile-foot,
+aside.sidebar.collapsed .sb-section-label,
+aside.sidebar.collapsed .sb-text,
+aside.sidebar.collapsed .sb-badge,
+aside.sidebar.collapsed .sb-io-chevron,
+aside.sidebar.collapsed .sb-io-main,
+aside.sidebar.collapsed .sb-status-text {
+  display: none;
 }
-.updated {
-  color: var(--muted);
-  font-size: 10px;
-  padding: 0 4px;
+aside.sidebar.collapsed .sb-scroll { padding: 10px 8px; }
+aside.sidebar.collapsed .sb-nav-btn { justify-content: center; padding: 10px 0; }
+aside.sidebar.collapsed .sb-io-toggle { justify-content: center; padding: 9px 0; }
+aside.sidebar.collapsed .sb-io-list { padding-left: 0; align-items: center; }
+aside.sidebar.collapsed .sb-io-btn { justify-content: center; padding: 6px 0; }
+aside.sidebar.collapsed .sb-io-btn:hover { transform: none; }
+
+/* Pinned Bottom Sidebar Footer (Matching LMS-DEPLOMENTS) */
+.sb-footer {
+  padding: 10px 12px;
+  border-top: 1px solid rgba(51, 65, 85, 0.55);
+  background: rgba(2, 6, 23, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
 }
-.updated i {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
+aside.sidebar.collapsed .sb-footer { justify-content: center; padding: 10px 8px; }
+.sb-live-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10.5px;
+  color: #94a3b8;
+}
+.sb-pulse-dot {
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  background: #19e5a4;
-  margin-right: 6px;
+  background: #34d399;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.8);
+  animation: sbPulse 2s infinite;
+  flex-shrink: 0;
 }
+@keyframes sbPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.85); }
+}
+.sb-collapse-btn {
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(71, 85, 105, 0.5);
+  border-radius: 8px;
+  background: rgba(30, 41, 59, 0.55);
+  color: #94a3b8;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.sb-collapse-btn:hover { background: #1e293b; color: #fff; border-color: #fb923c; }
+
+.sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 8, 23, 0.65);
+  backdrop-filter: blur(2px);
+  z-index: 35;
+  display: none;
+}
+.sidebar-backdrop.visible { display: block; }
 
 /* MAIN CONTENT */
 main {
-  padding: 14px 18px 24px;
+  flex: 1;
+  height: 100vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 14px 18px 26px;
   display: flex;
   flex-direction: column;
   gap: 12px;
   min-width: 0;
+  scrollbar-width: thin;
 }
 .top {
   display: flex;
@@ -240,12 +576,53 @@ main {
 }
 .heading {
   display: flex;
-  gap: 12px;
+  gap: 10px;
   align-items: center;
 }
-.heading .hi { font-size: 30px; color: #2c85ff; }
-.heading h1 { margin: 0; font-size: 21px; font-weight: 700; }
-.heading p { margin: 3px 0 0; color: var(--muted); font-size: 11px; }
+.btn-sidebar-toggle {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--filter-border);
+  border-radius: 10px;
+  background: var(--filter-bg);
+  color: var(--filter-color);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.18s ease;
+}
+.btn-sidebar-toggle:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+  box-shadow: 0 0 10px rgba(37, 135, 255, 0.25);
+}
+.heading .hi { font-size: 28px; color: #2c85ff; }
+.heading h1 { margin: 0; font-size: 20px; font-weight: 700; }
+.heading p { margin: 2px 0 0; color: var(--muted); font-size: 11px; }
+
+/* Scorecard Grid inside Grid 3 Promo Panel */
+.scorecard-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin: 6px 0 8px;
+}
+.sc-pill {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 8px;
+  padding: 7px 9px;
+}
+.sc-pill small { display: block; font-size: 9px; color: rgba(255,255,255,0.82); }
+.sc-pill strong { display: block; font-size: 14px; font-weight: 800; color: #fff; margin-top: 1px; }
+.sc-hint {
+  font-size: 9.5px;
+  color: rgba(255, 255, 255, 0.86);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
 
 .actions {
   display: flex;
@@ -802,15 +1179,25 @@ tr.highlight-total {
   width: fit-content;
 }
 .pdf-export-mode * { transition: none !important; animation: none !important; }
-.pdf-export-mode .app {
-  grid-template-columns: 1fr !important;
-  width: 1380px !important;
-  min-height: auto !important;
+.pdf-export-mode,
+.pdf-export-mode body {
+  height: auto !important;
+  overflow: visible !important;
 }
-.pdf-export-mode aside { display: none !important; }
+.pdf-export-mode .app {
+  display: block !important;
+  width: 1380px !important;
+  height: auto !important;
+  overflow: visible !important;
+}
+.pdf-export-mode aside,
+.pdf-export-mode .btn-sidebar-toggle,
+.pdf-export-mode .sidebar-backdrop { display: none !important; }
 .pdf-export-mode main {
   width: 1380px !important;
   max-width: 1380px !important;
+  height: auto !important;
+  overflow: visible !important;
   background: var(--bg-app) !important;
 }
 .pdf-export-mode .cards5 { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
@@ -961,40 +1348,155 @@ tr.highlight-total {
 .toast.hidden { opacity: 0; }
 
 @media(max-width: 1200px) {
-  .app { grid-template-columns: 1fr; }
-  aside { display: none; }
   .cards5 { grid-template-columns: repeat(3, 1fr); }
   .smallcards { grid-template-columns: repeat(2, 1fr); }
   .grid1, .grid2, .grid3 { grid-template-columns: 1fr; }
+}
+@media(max-width: 1024px) {
+  aside.sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 268px !important;
+    transform: translateX(-100%);
+  }
+  aside.sidebar.mobile-open {
+    transform: translateX(0);
+  }
 }
 </style>
 </head>
 <body>
 
 <div class="app">
-  <!-- SIDEBAR NAVIGATION -->
-  <aside>
-    <div class="brand">
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+  <!-- LMS-STYLE COLLAPSIBLE SIDEBAR NAVIGATION -->
+  <aside class="sidebar" id="appSidebar">
+    <!-- Top macOS Traffic Lights & Brand Header -->
+    <div class="sb-header">
+      <div class="mac-traffic-lights" title="DV Performance Suite">
+        <span class="mac-dot red"></span>
+        <span class="mac-dot yellow"></span>
+        <span class="mac-dot green"></span>
+      </div>
       <div class="logo">DV</div>
-      <div>
+      <div class="sb-brand-text">
         <b>DV Analytics</b>
         <small>Digital Performance Suite</small>
       </div>
     </div>
-    
-    <div class="nav" id="sidebarNav">
-      <div data-tab="source" class="active"><span>📊</span> Lead Source &amp; Perf. <span class="nav-tag">Page 1</span></div>
-      <div data-tab="team"><span>👥</span> Sales Team Perf. <span class="nav-tag">Page 2</span></div>
-      <div data-tab="trend"><span>⏱</span> Trends &amp; Action Time <span class="nav-tag">Page 3</span></div>
-      <div data-tab="demographics"><span>🎓</span> Demographics &amp; Funnel</div>
+
+    <!-- Live Dataset Profile Card (LMS-DEPLOMENTS Style) -->
+    <div class="sb-profile-wrap">
+      <div class="sb-profile-card">
+        <div class="sb-profile-top">
+          <div class="sb-avatar-box" title="DV Analytics Live Dataset">
+            DV
+            <span class="sb-online-dot"></span>
+          </div>
+          <div class="sb-profile-meta">
+            <span class="sb-pill-orange">LIVE SUITE 2026</span>
+            <h4>Leads Flow Analytics</h4>
+            <p>Marketing &amp; Sales BI</p>
+          </div>
+        </div>
+        <div class="sb-profile-foot">
+          <span>Active Pool:</span>
+          <b id="clockStatus">5,000 Leads</b>
+        </div>
+      </div>
     </div>
 
-    <div class="motto">
-      ◎ &nbsp; Transforming You<br>&nbsp;&nbsp;&nbsp;&nbsp;Better Data<br>&nbsp;&nbsp;&nbsp;&nbsp;Bigger Conversions ↗
+    <!-- Scrollable Nav & Import/Export Menu -->
+    <div class="sb-scroll">
+      <div class="sb-section-label">Dashboard Views</div>
+      <div class="nav" id="sidebarNav">
+        <button class="sb-nav-btn active" data-tab="source" title="Lead Source & Performance (Page 1)">
+          <span class="sb-ico">📊</span>
+          <span class="sb-text">Lead Source &amp; Perf.</span>
+          <span class="sb-badge">Page 1</span>
+        </button>
+        <button class="sb-nav-btn" data-tab="team" title="Sales Team Performance (Page 2)">
+          <span class="sb-ico">👥</span>
+          <span class="sb-text">Sales Team Perf.</span>
+          <span class="sb-badge">Page 2</span>
+        </button>
+        <button class="sb-nav-btn" data-tab="trend" title="Trends & Action Time (Page 3)">
+          <span class="sb-ico">⏱</span>
+          <span class="sb-text">Trends &amp; Action Time</span>
+          <span class="sb-badge">Page 3</span>
+        </button>
+        <button class="sb-nav-btn" data-tab="demographics" title="Demographics & Funnel (Page 4)">
+          <span class="sb-ico">🎓</span>
+          <span class="sb-text">Demographics &amp; Funnel</span>
+          <span class="sb-badge">Page 4</span>
+        </button>
+      </div>
+
+      <div class="sb-divider"></div>
+
+      <!-- Dedicated Import & Export Menu inside Sidebar -->
+      <div class="sb-io-group" id="sidebarIoGroup">
+        <button class="sb-io-toggle" id="sidebarIoToggle" title="Toggle Import & Export Menu">
+          <span class="sb-ico">⇅</span>
+          <span class="sb-text">Import &amp; Export</span>
+          <span class="sb-io-chevron">▾</span>
+        </button>
+        <div class="sb-io-list" id="sidebarIoList">
+          <button class="sb-io-btn" id="uploadBtn" title="Import Excel (.xlsx) Workbook">
+            <span class="sb-tag imp">IMP</span>
+            <div class="sb-io-main">
+              <b>Import Excel (.xlsx)</b>
+              <small>Load updated Lead Master &amp; Activity</small>
+            </div>
+          </button>
+          <button class="sb-io-btn" data-export="excel" title="Export 6-Sheet Excel Report (.xlsx)">
+            <span class="sb-tag xls">XLS</span>
+            <div class="sb-io-main">
+              <b>Export Excel (.xlsx)</b>
+              <small>6-sheet KPIs, tables &amp; filtered leads</small>
+            </div>
+          </button>
+          <button class="sb-io-btn" data-export="powerbi" title="Export Same 4-Page Power BI Dashboard (.pbip -> .pbix)">
+            <span class="sb-tag pbi">PBI</span>
+            <div class="sb-io-main">
+              <b>Export Power BI (.pbip)</b>
+              <small>Same 4-page dashboard → Save .pbix</small>
+            </div>
+          </button>
+          <button class="sb-io-btn" data-export="pdf-current" title="Export Current Dashboard as High-DPI PDF">
+            <span class="sb-tag pdf">PDF</span>
+            <div class="sb-io-main">
+              <b>Current Dashboard PDF</b>
+              <small>Exact visual layout, charts &amp; theme</small>
+            </div>
+          </button>
+          <button class="sb-io-btn" data-export="pdf-all" title="Export All 4 Dashboard Pages as 1 PDF">
+            <span class="sb-tag all">4PG</span>
+            <div class="sb-io-main">
+              <b>All 4 Pages PDF Deck</b>
+              <small>Complete 4-page executive report</small>
+            </div>
+          </button>
+        </div>
+      </div>
     </div>
 
-    <div class="updated">
-      <i></i> Dataset Synced<br>&nbsp;&nbsp;&nbsp;&nbsp;<span id="clockStatus">5,000 Unique Leads</span>
+    <!-- Pinned Sidebar Footer (Matching LMS-DEPLOMENTS) -->
+    <div class="sb-footer">
+      <div class="sb-live-pill">
+        <span class="sb-pulse-dot"></span>
+        <span class="sb-status-text">DV Portal 2.0 Live</span>
+      </div>
+      <button class="sb-collapse-btn" id="sidebarFooterToggle" title="Collapse / Expand Sidebar" aria-label="Toggle Sidebar">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+          <polyline points="2 17 12 22 22 17"></polyline>
+          <polyline points="2 12 12 17 22 12"></polyline>
+        </svg>
+      </button>
     </div>
   </aside>
 
@@ -1002,6 +1504,13 @@ tr.highlight-total {
   <main>
     <header class="top">
       <div class="heading">
+        <button class="btn-sidebar-toggle" id="sidebarHeaderToggle" title="Toggle Navigation Sidebar" aria-label="Toggle Navigation">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
         <div class="hi" id="moduleIcon">📊</div>
         <div>
           <h1 id="moduleTitle">Lead Source &amp; Performance Analysis Dashboard</h1>
@@ -1027,44 +1536,6 @@ tr.highlight-total {
         </select>
 
         <button class="btn-reset" id="resetFiltersBtn" title="Reset All Slicers">↺ Reset</button>
-        <button class="upload" id="uploadBtn">↑ Upload Excel</button>
-
-        <div class="export-selector-wrap">
-          <button class="btn-export-top" id="exportMenuBtn" title="Export Dashboard & Data">↓ Export ▾</button>
-          <div class="export-menu hidden" id="exportMenu">
-            <div class="export-menu-label">DATA &amp; BI EXPORTS</div>
-            <div class="export-item" data-export="excel">
-              <span class="exp-badge xlsx">XLS</span>
-              <div>
-                <b>Export to Excel (.xlsx)</b>
-                <small>6-sheet KPIs, tables &amp; filtered leads</small>
-              </div>
-            </div>
-            <div class="export-item" data-export="powerbi">
-              <span class="exp-badge pbi">PBIP</span>
-              <div>
-                <b>Power BI Dashboard (.pbip → .pbix)</b>
-                <small>Same 4-page dashboard, data, DAX &amp; theme</small>
-              </div>
-            </div>
-            <div class="export-menu-divider"></div>
-            <div class="export-menu-label">SAME DASHBOARD PDF</div>
-            <div class="export-item" data-export="pdf-current">
-              <span class="exp-badge pdf">PDF</span>
-              <div>
-                <b>Current Dashboard (PDF)</b>
-                <small>Exact visual layout, charts &amp; theme</small>
-              </div>
-            </div>
-            <div class="export-item" data-export="pdf-all">
-              <span class="exp-badge pdf-all">4 PG</span>
-              <div>
-                <b>All 4 Dashboards Report (PDF)</b>
-                <small>Complete 4-page executive PDF deck</small>
-              </div>
-            </div>
-          </div>
-        </div>
         
         <div class="theme-selector-wrap">
           <button class="btn-theme" id="themeBtn">
@@ -1082,7 +1553,7 @@ tr.highlight-total {
         
         <div class="user">
           <div class="avatar">DV</div>
-          <div>DV Analytics<br><small>5,000 Leads Live</small></div>
+          <div>DV Analytics<br><small id="headerLeadCount">5,000 Leads Live</small></div>
         </div>
       </div>
     </header>
@@ -1160,14 +1631,14 @@ tr.highlight-total {
         <div class="quickgrid" id="quickStatsContainer"></div>
       </div>
       <div class="panel promo">
-        <h2 id="promoHeadline">DV Analytics<br>Export Center</h2>
-        <p id="promoTagline">Download filtered data &amp; dashboards directly to Excel, Power BI, or high-resolution PDF.</p>
-        <div class="promo-actions">
-          <button class="btn-export" id="exportDataBtn" title="Multi-sheet Excel Workbook">📊 Excel (.xlsx)</button>
-          <button class="btn-export pbi-btn" id="exportPowerBiBtn" title="Same 4-Page Power BI Dashboard Project (.pbip -> Save As .pbix)">⚡ Power BI (.pbip/.pbix)</button>
-          <button class="btn-export pdf-btn" id="exportPdfCurrentBtn" title="Export Current Dashboard as PDF">📄 Dashboard PDF</button>
-          <button class="btn-export pdf-all-btn" id="exportPdfAllBtn" title="Export All 4 Dashboard Pages as 1 PDF">📑 All 4 Pages PDF</button>
+        <h2 id="promoHeadline">DV Analytics<br>Executive Scorecard</h2>
+        <div class="scorecard-grid" id="scorecardGrid">
+          <div class="sc-pill"><small>Lead Coverage</small><strong id="scCoverage">80.0%</strong></div>
+          <div class="sc-pill"><small>Call Connection</small><strong id="scConn">40.0%</strong></div>
+          <div class="sc-pill"><small>Offer Conversion</small><strong id="scConv">0.72%</strong></div>
+          <div class="sc-pill"><small>Avg 1st Action</small><strong id="scSla">36.0h</strong></div>
         </div>
+        <div class="sc-hint">⇅ Use Sidebar → <b>Import &amp; Export</b> for Excel, Power BI &amp; PDF</div>
         <div class="promo-pdf-stamp">✓ Verified Executive Snapshot · DV Analytics Suite</div>
       </div>
     </section>
@@ -1384,7 +1855,18 @@ function renderDashboard() {
   const leads = getFilteredLeads();
   const m = computeMetrics(leads);
 
-  document.getElementById("clockStatus").textContent = `${fmtInt(m.uniqueLeads)} Filtered Leads`;
+  document.getElementById("clockStatus").textContent = `${fmtInt(m.uniqueLeads)} Leads`;
+  const hdrCnt = document.getElementById("headerLeadCount");
+  if (hdrCnt) hdrCnt.textContent = `${fmtInt(m.uniqueLeads)} Leads Live`;
+
+  // Update Executive Scorecard pills in Grid 3
+  const scCov = document.getElementById("scCoverage");
+  if (scCov) {
+    scCov.textContent = fmtPct(m.leadCoverage);
+    document.getElementById("scConn").textContent = fmtPct(m.callConnRate);
+    document.getElementById("scConv").textContent = fmtPct(m.offerConvRate, 2);
+    document.getElementById("scSla").textContent = `${m.avgFirstHrs.toFixed(1)}h`;
+  }
 
   if (currentTab === "source") renderPage1Source(m);
   else if (currentTab === "team") renderPage2Team(m);
@@ -1797,14 +2279,58 @@ function renderMeters(items, denom, unit = "") {
 }
 
 /* ================================================================
-   EVENTS, THEME SWITCHER, EXCEL UPLOAD & EXPORT
+   LMS-STYLE SIDEBAR, EVENTS, THEME SWITCHER, IMPORT & EXPORT
    ================================================================ */
-document.querySelectorAll("#sidebarNav div").forEach(el => {
+const appSidebar = document.getElementById("appSidebar");
+const sidebarBackdrop = document.getElementById("sidebarBackdrop");
+const sidebarIoGroup = document.getElementById("sidebarIoGroup");
+
+function closeMobileSidebar() {
+  appSidebar.classList.remove("mobile-open");
+  sidebarBackdrop.classList.remove("visible");
+}
+
+function toggleSidebar() {
+  if (window.innerWidth <= 1024) {
+    const opening = !appSidebar.classList.contains("mobile-open");
+    appSidebar.classList.toggle("mobile-open", opening);
+    sidebarBackdrop.classList.toggle("visible", opening);
+  } else {
+    const collapsed = appSidebar.classList.toggle("collapsed");
+    try { localStorage.setItem("dv_sidebar_collapsed", collapsed ? "1" : "0"); } catch (_) {}
+  }
+}
+
+try {
+  if (window.innerWidth > 1024 && localStorage.getItem("dv_sidebar_collapsed") === "1") {
+    appSidebar.classList.add("collapsed");
+  }
+} catch (_) {}
+
+document.getElementById("sidebarHeaderToggle").addEventListener("click", toggleSidebar);
+document.getElementById("sidebarFooterToggle").addEventListener("click", toggleSidebar);
+sidebarBackdrop.addEventListener("click", closeMobileSidebar);
+window.addEventListener("resize", () => {
+  if (window.innerWidth > 1024) closeMobileSidebar();
+});
+
+document.getElementById("sidebarIoToggle").addEventListener("click", () => {
+  if (appSidebar.classList.contains("collapsed") && window.innerWidth > 1024) {
+    appSidebar.classList.remove("collapsed");
+    sidebarIoGroup.classList.remove("io-closed");
+    try { localStorage.setItem("dv_sidebar_collapsed", "0"); } catch (_) {}
+  } else {
+    sidebarIoGroup.classList.toggle("io-closed");
+  }
+});
+
+document.querySelectorAll("#sidebarNav .sb-nav-btn").forEach(el => {
   el.addEventListener("click", () => {
-    document.querySelectorAll("#sidebarNav div").forEach(n => n.classList.remove("active"));
+    document.querySelectorAll("#sidebarNav .sb-nav-btn").forEach(n => n.classList.remove("active"));
     el.classList.add("active");
     currentTab = el.dataset.tab;
     renderDashboard();
+    if (window.innerWidth <= 1024) closeMobileSidebar();
   });
 });
 
@@ -1820,25 +2346,16 @@ document.getElementById("resetFiltersBtn").addEventListener("click", () => {
   showToast("All slicers reset to All!");
 });
 
-// Theme Switcher & Export Dropdown
+// Theme Switcher
 const themeBtn = document.getElementById("themeBtn");
 const themeMenu = document.getElementById("themeMenu");
-const exportMenuBtn = document.getElementById("exportMenuBtn");
-const exportMenu = document.getElementById("exportMenu");
 
 themeBtn.addEventListener("click", e => {
   e.stopPropagation();
-  exportMenu.classList.add("hidden");
   themeMenu.classList.toggle("hidden");
-});
-exportMenuBtn.addEventListener("click", e => {
-  e.stopPropagation();
-  themeMenu.classList.add("hidden");
-  exportMenu.classList.toggle("hidden");
 });
 document.addEventListener("click", () => {
   themeMenu.classList.add("hidden");
-  exportMenu.classList.add("hidden");
 });
 document.querySelectorAll(".theme-item").forEach(item => {
   item.addEventListener("click", () => {
@@ -2917,8 +3434,9 @@ async function exportDashboardToPDF(mode = "current") {
     const maxW = pageW - margin * 2;
     const maxH = pageH - margin * 2;
 
-    document.body.classList.add("pdf-export-mode");
     const mainEl = document.querySelector("main");
+    const origMainScrollTop = mainEl.scrollTop;
+    document.body.classList.add("pdf-export-mode");
 
     for (let i = 0; i < pagesToCapture.length; i++) {
       const pg = pagesToCapture[i];
@@ -2934,6 +3452,7 @@ async function exportDashboardToPDF(mode = "current") {
       document.getElementById("pdfTimestampText").textContent =
         `Generated: ${new Date().toLocaleString()}${pagesToCapture.length > 1 ? `  •  Page ${i + 1} of ${pagesToCapture.length}` : ""}`;
 
+      mainEl.scrollTop = 0;
       window.scrollTo(0, 0);
       await nextPaint();
 
@@ -2971,33 +3490,34 @@ async function exportDashboardToPDF(mode = "current") {
   } finally {
     document.body.classList.remove("pdf-export-mode");
     currentTab = originalTab;
-    document.querySelectorAll("#sidebarNav div").forEach(n => n.classList.toggle("active", n.dataset.tab === originalTab));
+    document.querySelectorAll("#sidebarNav .sb-nav-btn").forEach(n => n.classList.toggle("active", n.dataset.tab === originalTab));
     renderDashboard();
+    const mainElRestore = document.querySelector("main");
+    if (mainElRestore) mainElRestore.scrollTop = 0;
     window.scrollTo(origScrollX, origScrollY);
     setExportOverlay(false);
   }
 }
 
-// Wire Export Dropdown & Bottom Export Center Buttons
+// Wire Sidebar Import & Export Buttons
 function handleExportAction(type) {
-  exportMenu.classList.add("hidden");
+  if (window.innerWidth <= 1024) closeMobileSidebar();
   if (type === "excel") exportToExcel();
   else if (type === "powerbi") exportForPowerBI();
   else if (type === "pdf-current") exportDashboardToPDF("current");
   else if (type === "pdf-all") exportDashboardToPDF("all");
 }
 
-document.querySelectorAll(".export-item").forEach(item => {
+document.querySelectorAll("[data-export]").forEach(item => {
   item.addEventListener("click", () => handleExportAction(item.dataset.export));
 });
-document.getElementById("exportDataBtn").addEventListener("click", () => handleExportAction("excel"));
-document.getElementById("exportPowerBiBtn").addEventListener("click", () => handleExportAction("powerbi"));
-document.getElementById("exportPdfCurrentBtn").addEventListener("click", () => handleExportAction("pdf-current"));
-document.getElementById("exportPdfAllBtn").addEventListener("click", () => handleExportAction("pdf-all"));
 
 // Upload Excel Modal & Power BI Guide Modal
 const uploadModal = document.getElementById("uploadModal");
-document.getElementById("uploadBtn").addEventListener("click", () => uploadModal.classList.remove("hidden"));
+document.getElementById("uploadBtn").addEventListener("click", () => {
+  if (window.innerWidth <= 1024) closeMobileSidebar();
+  uploadModal.classList.remove("hidden");
+});
 document.getElementById("closeModalBtn").addEventListener("click", () => uploadModal.classList.add("hidden"));
 const pbiGuideModal = document.getElementById("pbiGuideModal");
 document.getElementById("closePbiModalBtn").addEventListener("click", () => pbiGuideModal.classList.add("hidden"));
