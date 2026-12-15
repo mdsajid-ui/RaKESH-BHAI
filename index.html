@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>DV Analytics · Digital Marketing &amp; Sales Performance Suite</title>
+<title>Digital Marketing &amp; Sales Performance Suite</title>
 <!-- SheetJS In-Browser Excel Processing -->
 <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
 <!-- High-DPI Same-Dashboard PDF Export -->
@@ -480,6 +480,97 @@ aside.sidebar.collapsed .sb-profile-card { padding: 8px 6px; display: flex; just
 .sb-tag.pdf { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.45); }
 .sb-tag.all { background: rgba(132, 76, 255, 0.24); color: #c084fc; border: 1px solid rgba(192, 132, 252, 0.45); }
 
+/* Sidebar Reset Button & Theme Switcher */
+.sb-reset-btn {
+  width: 100%;
+  border: 1px solid rgba(249, 115, 22, 0.4);
+  background: rgba(249, 115, 22, 0.12);
+  color: #fed7aa;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.sb-reset-btn:hover {
+  background: rgba(249, 115, 22, 0.24);
+  border-color: #fb923c;
+  color: #fff;
+}
+.sb-reset-btn:active { transform: scale(0.985); }
+
+.sb-theme-group { margin-top: 8px; }
+.sb-theme-toggle {
+  width: 100%;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e2e8f0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.45px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.sb-theme-toggle:hover {
+  border-color: rgba(59, 130, 246, 0.5);
+  background: rgba(255, 255, 255, 0.09);
+  color: #fff;
+}
+.sb-theme-group.theme-closed .sb-io-chevron { transform: rotate(-90deg); }
+.sb-theme-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 6px;
+  padding-left: 4px;
+}
+.sb-theme-group.theme-closed .sb-theme-list { display: none; }
+.sb-theme-btn {
+  width: 100%;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.02);
+  color: #cbd5e1;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: left;
+}
+.sb-theme-btn:hover { background: rgba(255, 255, 255, 0.09); color: #fff; }
+.sb-theme-btn.active {
+  background: rgba(37, 135, 255, 0.22);
+  border-color: rgba(59, 130, 246, 0.48);
+  color: #fff;
+  font-weight: 700;
+}
+.sb-theme-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(255,255,255,0.45);
+}
+
 /* Collapsed Sidebar Rail Overrides */
 aside.sidebar.collapsed .sb-brand-text,
 aside.sidebar.collapsed .sb-profile-meta,
@@ -489,12 +580,15 @@ aside.sidebar.collapsed .sb-text,
 aside.sidebar.collapsed .sb-badge,
 aside.sidebar.collapsed .sb-io-chevron,
 aside.sidebar.collapsed .sb-io-main,
-aside.sidebar.collapsed .sb-status-text {
+aside.sidebar.collapsed .sb-status-text,
+aside.sidebar.collapsed .sb-theme-list {
   display: none;
 }
 aside.sidebar.collapsed .sb-scroll { padding: 10px 8px; }
 aside.sidebar.collapsed .sb-nav-btn { justify-content: center; padding: 10px 0; }
-aside.sidebar.collapsed .sb-io-toggle { justify-content: center; padding: 9px 0; }
+aside.sidebar.collapsed .sb-io-toggle,
+aside.sidebar.collapsed .sb-reset-btn,
+aside.sidebar.collapsed .sb-theme-toggle { justify-content: center; padding: 9px 0; }
 aside.sidebar.collapsed .sb-io-list { padding-left: 0; align-items: center; }
 aside.sidebar.collapsed .sb-io-btn { justify-content: center; padding: 6px 0; }
 aside.sidebar.collapsed .sb-io-btn:hover { transform: none; }
@@ -1376,24 +1470,24 @@ tr.highlight-total {
   <aside class="sidebar" id="appSidebar">
     <!-- Top macOS Traffic Lights & Brand Header -->
     <div class="sb-header">
-      <div class="mac-traffic-lights" title="DV Performance Suite">
+      <div class="mac-traffic-lights" title="Performance Suite">
         <span class="mac-dot red"></span>
         <span class="mac-dot yellow"></span>
         <span class="mac-dot green"></span>
       </div>
-      <div class="logo">DV</div>
+      <div class="logo">BI</div>
       <div class="sb-brand-text">
-        <b>DV Analytics</b>
-        <small>Digital Performance Suite</small>
+        <b>Performance Suite</b>
+        <small>Marketing &amp; Sales BI</small>
       </div>
     </div>
 
-    <!-- Live Dataset Profile Card (LMS-DEPLOMENTS Style) -->
+    <!-- Live Dataset Profile Card -->
     <div class="sb-profile-wrap">
       <div class="sb-profile-card">
         <div class="sb-profile-top">
-          <div class="sb-avatar-box" title="DV Analytics Live Dataset">
-            DV
+          <div class="sb-avatar-box" title="Live Leads Dataset">
+            📊
             <span class="sb-online-dot"></span>
           </div>
           <div class="sb-profile-meta">
@@ -1409,7 +1503,7 @@ tr.highlight-total {
       </div>
     </div>
 
-    <!-- Scrollable Nav & Import/Export Menu -->
+    <!-- Scrollable Nav, Import/Export, Reset & Themes -->
     <div class="sb-scroll">
       <div class="sb-section-label">Dashboard Views</div>
       <div class="nav" id="sidebarNav">
@@ -1482,13 +1576,49 @@ tr.highlight-total {
           </button>
         </div>
       </div>
+
+      <div class="sb-divider"></div>
+
+      <!-- Controls: Reset All Filters & Themes Switcher in Sidebar -->
+      <div class="sb-section-label">Controls &amp; Appearance</div>
+      <button class="sb-reset-btn" id="resetFiltersBtn" title="Reset All Slicers">
+        <span class="sb-ico">↺</span>
+        <span class="sb-text">Reset All Filters</span>
+      </button>
+
+      <div class="sb-theme-group" id="sidebarThemeGroup">
+        <button class="sb-theme-toggle" id="sidebarThemeToggle" title="Switch Dashboard Theme">
+          <span class="sb-ico" id="themeIcon">🌙</span>
+          <span class="sb-text">Themes</span>
+          <span class="sb-badge" id="themeLabel">Navy</span>
+          <span class="sb-io-chevron">▾</span>
+        </button>
+        <div class="sb-theme-list" id="sidebarThemeList">
+          <button class="sb-theme-btn theme-item active" data-theme="navy">
+            <span class="sb-theme-swatch" style="background:linear-gradient(135deg,#08234a,#2587ff)"></span>
+            <span>🌙 Midnight Navy</span>
+          </button>
+          <button class="sb-theme-btn theme-item" data-theme="light">
+            <span class="sb-theme-swatch" style="background:linear-gradient(135deg,#ffffff,#cbd5e1)"></span>
+            <span>☀️ Executive Light</span>
+          </button>
+          <button class="sb-theme-btn theme-item" data-theme="black">
+            <span class="sb-theme-swatch" style="background:linear-gradient(135deg,#000000,#38bdf8)"></span>
+            <span>⚫ Pitch Black</span>
+          </button>
+          <button class="sb-theme-btn theme-item" data-theme="black-gold">
+            <span class="sb-theme-swatch" style="background:linear-gradient(135deg,#1c1507,#fbbf24)"></span>
+            <span>👑 Black &amp; Gold</span>
+          </button>
+        </div>
+      </div>
     </div>
 
-    <!-- Pinned Sidebar Footer (Matching LMS-DEPLOMENTS) -->
+    <!-- Pinned Sidebar Footer -->
     <div class="sb-footer">
       <div class="sb-live-pill">
         <span class="sb-pulse-dot"></span>
-        <span class="sb-status-text">DV Portal 2.0 Live</span>
+        <span class="sb-status-text">Analytics Suite Live</span>
       </div>
       <button class="sb-collapse-btn" id="sidebarFooterToggle" title="Collapse / Expand Sidebar" aria-label="Toggle Sidebar">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1534,33 +1664,12 @@ tr.highlight-total {
         <select class="filter-select" id="lceFilter" title="LCE">
           <option value="ALL">LCE: All</option>
         </select>
-
-        <button class="btn-reset" id="resetFiltersBtn" title="Reset All Slicers">↺ Reset</button>
-        
-        <div class="theme-selector-wrap">
-          <button class="btn-theme" id="themeBtn">
-            <span id="themeIcon">🌙</span>
-            <span id="themeLabel">Navy</span>
-            <span>▾</span>
-          </button>
-          <div class="theme-menu hidden" id="themeMenu">
-            <div class="theme-item active" data-theme="navy">🌙 Midnight Navy</div>
-            <div class="theme-item" data-theme="light">☀️ Executive Light</div>
-            <div class="theme-item" data-theme="black">⚫ Pitch Black</div>
-            <div class="theme-item" data-theme="black-gold">👑 Black &amp; Gold</div>
-          </div>
-        </div>
-        
-        <div class="user">
-          <div class="avatar">DV</div>
-          <div>DV Analytics<br><small id="headerLeadCount">5,000 Leads Live</small></div>
-        </div>
       </div>
     </header>
 
     <!-- PDF EXPORT HEADER STRIP (visible only during PDF export / print) -->
     <div class="pdf-filter-strip" id="pdfFilterStrip">
-      <div><b>DV Analytics · Digital Performance Suite</b></div>
+      <div><b>Digital Marketing &amp; Sales Performance Suite</b></div>
       <div id="pdfActiveFiltersText">Filters: All</div>
       <div id="pdfTimestampText">Generated Live</div>
     </div>
@@ -1631,7 +1740,7 @@ tr.highlight-total {
         <div class="quickgrid" id="quickStatsContainer"></div>
       </div>
       <div class="panel promo">
-        <h2 id="promoHeadline">DV Analytics<br>Executive Scorecard</h2>
+        <h2 id="promoHeadline">Executive<br>Scorecard</h2>
         <div class="scorecard-grid" id="scorecardGrid">
           <div class="sc-pill"><small>Lead Coverage</small><strong id="scCoverage">80.0%</strong></div>
           <div class="sc-pill"><small>Call Connection</small><strong id="scConn">40.0%</strong></div>
@@ -1639,12 +1748,12 @@ tr.highlight-total {
           <div class="sc-pill"><small>Avg 1st Action</small><strong id="scSla">36.0h</strong></div>
         </div>
         <div class="sc-hint">⇅ Use Sidebar → <b>Import &amp; Export</b> for Excel, Power BI &amp; PDF</div>
-        <div class="promo-pdf-stamp">✓ Verified Executive Snapshot · DV Analytics Suite</div>
+        <div class="promo-pdf-stamp">✓ Verified Executive Snapshot · Performance Suite</div>
       </div>
     </section>
 
     <div class="status-bar">
-      <div id="footerMetaText">DV Analytics • Connected to LEADS FLOW DATA AND ANALYSIS.xlsx (5,000 Leads / 10,000 Actions)</div>
+      <div id="footerMetaText">Connected to LEADS FLOW DATA AND ANALYSIS.xlsx (5,000 Leads / 10,000 Actions)</div>
       <div>100% Client-Side Interactive Engine • GitHub Pages Ready</div>
     </div>
   </main>
@@ -1680,7 +1789,7 @@ tr.highlight-total {
     </p>
     <div style="background:rgba(37,135,255,0.1); border:1px solid var(--line); border-radius:8px; padding:12px 14px; font-size:11.5px; line-height:1.7;">
       <div><b>Step 1:</b> Right-click the ZIP → <b>Extract All…</b> into a folder.</div>
-      <div><b>Step 2:</b> Double-click <b>DV_Analytics_Dashboard.pbip</b> to open in Power BI Desktop.</div>
+      <div><b>Step 2:</b> Double-click <b>Leads_Performance_Dashboard.pbip</b> to open in Power BI Desktop.</div>
       <div style="color:var(--orange);"><b>Step 3 (Important — Fixes Blank Visuals):</b> Click <b>Home → Refresh</b> once! <span style="color:var(--muted);">(Power BI opens cache-less .pbip projects empty until you click Refresh once.)</span></div>
       <div><b>Step 4:</b> Click <b>File → Save As → .pbix</b> to save your complete dashboard with data cached inside!</div>
     </div>
@@ -2343,29 +2452,42 @@ document.getElementById("resetFiltersBtn").addEventListener("click", () => {
     document.getElementById(id).value = "ALL";
   });
   renderDashboard();
+  if (window.innerWidth <= 1024) closeMobileSidebar();
   showToast("All slicers reset to All!");
 });
 
-// Theme Switcher
-const themeBtn = document.getElementById("themeBtn");
-const themeMenu = document.getElementById("themeMenu");
+// Sidebar Theme Switcher Accordion
+const sidebarThemeGroup = document.getElementById("sidebarThemeGroup");
+document.getElementById("sidebarThemeToggle").addEventListener("click", () => {
+  if (appSidebar.classList.contains("collapsed") && window.innerWidth > 1024) {
+    appSidebar.classList.remove("collapsed");
+    sidebarThemeGroup.classList.remove("theme-closed");
+    try { localStorage.setItem("dv_sidebar_collapsed", "0"); } catch (_) {}
+  } else {
+    sidebarThemeGroup.classList.toggle("theme-closed");
+  }
+});
 
-themeBtn.addEventListener("click", e => {
-  e.stopPropagation();
-  themeMenu.classList.toggle("hidden");
-});
-document.addEventListener("click", () => {
-  themeMenu.classList.add("hidden");
-});
+function applyTheme(t, silent = false) {
+  const labels = { navy: ["🌙", "Navy", "Midnight Navy"], light: ["☀️", "Light", "Executive Light"], black: ["⚫", "Black", "Pitch Black"], "black-gold": ["👑", "Gold", "Black & Gold"] };
+  if (!labels[t]) t = "navy";
+  document.documentElement.setAttribute("data-theme", t);
+  document.querySelectorAll(".theme-item").forEach(i => i.classList.toggle("active", i.dataset.theme === t));
+  document.getElementById("themeIcon").textContent = labels[t][0];
+  document.getElementById("themeLabel").textContent = labels[t][1];
+  try { localStorage.setItem("suite_theme", t); } catch (_) {}
+  if (!silent) showToast(`Theme switched to ${labels[t][2]}`);
+}
+
+try {
+  const savedTheme = localStorage.getItem("suite_theme");
+  if (savedTheme) applyTheme(savedTheme, true);
+} catch (_) {}
+
 document.querySelectorAll(".theme-item").forEach(item => {
   item.addEventListener("click", () => {
-    const t = item.dataset.theme;
-    document.documentElement.setAttribute("data-theme", t);
-    document.querySelectorAll(".theme-item").forEach(i => i.classList.toggle("active", i.dataset.theme === t));
-    const labels = { navy: ["🌙", "Navy"], light: ["☀️", "Light"], black: ["⚫", "Black"], "black-gold": ["👑", "Gold"] };
-    document.getElementById("themeIcon").textContent = labels[t][0];
-    document.getElementById("themeLabel").textContent = labels[t][1];
-    themeMenu.classList.add("hidden");
+    applyTheme(item.dataset.theme);
+    if (window.innerWidth <= 1024) closeMobileSidebar();
   });
 });
 
@@ -2462,7 +2584,7 @@ function exportToExcel() {
 
   // Sheet 1: Executive Summary
   const summaryAoa = [
-    ["DV Analytics · Digital Marketing & Sales Performance Suite"],
+    ["Digital Marketing & Sales Performance Suite"],
     ["Exported On", new Date().toLocaleString()],
     ["Active Filters", getActiveFilterText()],
     [],
@@ -2641,7 +2763,7 @@ function exportToExcel() {
   autoFitSheet(wsLeads, exportRows.length ? exportRows : [{ LEAD_ID: "No matching leads" }]);
   XLSX.utils.book_append_sheet(wb, wsLeads, "Filtered_Leads");
 
-  XLSX.writeFile(wb, `DV_Analytics_Dashboard_Export_${stamp}.xlsx`);
+  XLSX.writeFile(wb, `Leads_Performance_Dashboard_Export_${stamp}.xlsx`);
   showToast(`Exported 6-sheet Excel report (${fmtInt(leads.length)} leads)!`);
 }
 
@@ -2725,7 +2847,7 @@ function buildPowerBIModelBim(factRows, cols, jsonBase64) {
   });
 
   return {
-    name: "DV_Analytics_SemanticModel",
+    name: "Leads_Performance_SemanticModel",
     compatibilityLevel: 1567,
     model: {
       culture: "en-US",
@@ -3037,7 +3159,7 @@ function buildPowerBIReportJson(pal) {
     makePage(
       "ReportSection_Source",
       "1. Lead Source & Perf",
-      "DV Analytics · Lead Source & Performance Analysis",
+      "Lead Source & Performance Analysis Dashboard",
       "Channel attribution, program split, final disposition status & conversion funnel",
       [
         ["Unique Leads", "Unique Leads"],
@@ -3066,7 +3188,7 @@ function buildPowerBIReportJson(pal) {
     makePage(
       "ReportSection_Team",
       "2. Sales Team Perf",
-      "DV Analytics · Sales Team Performance Analysis",
+      "Sales Team Performance Analysis Dashboard",
       "Manager-wise & LCE-wise lead coverage, offer conversion rates & follow-up effectiveness",
       [
         ["Unique Leads", "Assigned Leads"],
@@ -3095,7 +3217,7 @@ function buildPowerBIReportJson(pal) {
     makePage(
       "ReportSection_Trend",
       "3. Trends & Action Time",
-      "DV Analytics · Trends & Action Time Performance",
+      "Trends & Action Time Performance Dashboard",
       "Monthly lead & action trends, first-response SLA buckets & follow-up cadence",
       [
         ["Unique Leads", "Unique Leads"],
@@ -3124,7 +3246,7 @@ function buildPowerBIReportJson(pal) {
     makePage(
       "ReportSection_Demographics",
       "4. Demographics & Funnel",
-      "DV Analytics · Lead Demographics & Qualification Profile",
+      "Lead Demographics & Qualification Profile",
       "Age group cohorts, work experience distribution & academic background breakdown",
       [
         ["Unique Leads", "Total Profiled Leads"],
@@ -3155,7 +3277,7 @@ function buildPowerBIReportJson(pal) {
       version: "5.50",
       themeCollection: {
         baseTheme: { name: "CY23SU08", version: "5.50", type: 2 },
-        customTheme: { name: "DV_Analytics_Theme.json", version: "5.50", type: 1 }
+        customTheme: { name: "Performance_Suite_Theme.json", version: "5.50", type: 1 }
       },
       activeSectionIndex: 0,
       defaultDrillFilterOtherVisuals: true,
@@ -3177,7 +3299,7 @@ function buildPowerBIReportJson(pal) {
       {
         resourcePackage: {
           disabled: false,
-          items: [{ name: "DV_Analytics_Theme.json", path: "DV_Analytics_Theme.json", type: 201 }],
+          items: [{ name: "Performance_Suite_Theme.json", path: "Performance_Suite_Theme.json", type: 201 }],
           name: "RegisteredResources",
           type: 1
         }
@@ -3260,10 +3382,10 @@ async function exportForPowerBI() {
 
   // Matching Power BI Custom Theme JSON
   const themePalettes = {
-    navy: { name: "DV Analytics - Midnight Navy", bg: "#021022", card: "#071a32", fg: "#f7faff", muted: "#9fb4cf", accent: "#2587ff", border: "#164c7d", dataColors: ["#2587ff", "#ffad2f", "#15dda0", "#844cff", "#ff4f7c", "#16cfd4", "#78a6d8"] },
-    light: { name: "DV Analytics - Executive Light", bg: "#edf2f7", card: "#ffffff", fg: "#0f172a", muted: "#64748b", accent: "#2563eb", border: "#cbd5e1", dataColors: ["#2563eb", "#d97706", "#0d9488", "#7c3aed", "#e11d48", "#0284c7", "#475569"] },
-    black: { name: "DV Analytics - Pitch Black", bg: "#000000", card: "#0e0e0e", fg: "#ffffff", muted: "#a3a3a3", accent: "#38bdf8", border: "#262626", dataColors: ["#38bdf8", "#f59e0b", "#22c55e", "#a855f7", "#ef4444", "#06b6d4", "#737373"] },
-    "black-gold": { name: "DV Analytics - Black & Gold", bg: "#050402", card: "#140f05", fg: "#fffbeb", muted: "#eab308", accent: "#fbbf24", border: "#4f3d14", dataColors: ["#fbbf24", "#d97706", "#22c55e", "#f59e0b", "#f43f5e", "#facc15", "#a16207"] }
+    navy: { name: "Performance Suite - Midnight Navy", bg: "#021022", card: "#071a32", fg: "#f7faff", muted: "#9fb4cf", accent: "#2587ff", border: "#164c7d", dataColors: ["#2587ff", "#ffad2f", "#15dda0", "#844cff", "#ff4f7c", "#16cfd4", "#78a6d8"] },
+    light: { name: "Performance Suite - Executive Light", bg: "#edf2f7", card: "#ffffff", fg: "#0f172a", muted: "#64748b", accent: "#2563eb", border: "#cbd5e1", dataColors: ["#2563eb", "#d97706", "#0d9488", "#7c3aed", "#e11d48", "#0284c7", "#475569"] },
+    black: { name: "Performance Suite - Pitch Black", bg: "#000000", card: "#0e0e0e", fg: "#ffffff", muted: "#a3a3a3", accent: "#38bdf8", border: "#262626", dataColors: ["#38bdf8", "#f59e0b", "#22c55e", "#a855f7", "#ef4444", "#06b6d4", "#737373"] },
+    "black-gold": { name: "Performance Suite - Black & Gold", bg: "#050402", card: "#140f05", fg: "#fffbeb", muted: "#eab308", accent: "#fbbf24", border: "#4f3d14", dataColors: ["#fbbf24", "#d97706", "#22c55e", "#f59e0b", "#f43f5e", "#facc15", "#a16207"] }
   };
   const pal = themePalettes[activeTheme] || themePalettes.navy;
   const pbiThemeJson = JSON.stringify({
@@ -3314,14 +3436,14 @@ async function exportForPowerBI() {
       const pbipRoot = {
         $schema: "https://developer.microsoft.com/json-schemas/fabric/pbip/pbipProperties/1.0.0/schema.json",
         version: "1.0",
-        artifacts: [{ report: { path: "DV_Analytics_Dashboard.Report" } }],
+        artifacts: [{ report: { path: "Leads_Performance_Dashboard.Report" } }],
         settings: { enableAutoRecovery: true }
       };
 
       const definitionPbir = {
         version: "1.0",
         datasetReference: {
-          byPath: { path: "../DV_Analytics_Dashboard.SemanticModel" },
+          byPath: { path: "../Leads_Performance_Dashboard.SemanticModel" },
           byConnection: null
         }
       };
@@ -3334,8 +3456,8 @@ async function exportForPowerBI() {
       const modelBim = buildPowerBIModelBim(factRows, cols, jsonBase64);
       const reportJson = buildPowerBIReportJson(pal);
 
-      const readmeTxt = `DV ANALYTICS - SAME 4-PAGE POWER BI DASHBOARD (.PBIP -> .PBIX)
-==============================================================
+      const readmeTxt = `PERFORMANCE SUITE - SAME 4-PAGE POWER BI DASHBOARD (.PBIP -> .PBIX)
+===================================================================
 Generated: ${new Date().toLocaleString()}
 Filtered Leads Embedded: ${fmtInt(leads.length)}
 Active Slicers Snapshot: ${getActiveFilterText()}
@@ -3344,7 +3466,7 @@ Matched Theme: ${pal.name}
 HOW TO OPEN WITH ALL DATA & SAVE AS .PBIX:
 ------------------------------------------
 1. Right-click this ZIP -> "Extract All..." into any folder on your PC.
-2. Double-click "DV_Analytics_Dashboard.pbip" to open in Power BI Desktop.
+2. Double-click "Leads_Performance_Dashboard.pbip" to open in Power BI Desktop.
 3. IMPORTANT (Fixes Blank Visuals on First Open):
    Click "Home" -> "Refresh" once!
    Why? Power BI Project (.pbip) files do not ship a local binary cache (.pbi/cache.abf),
@@ -3355,29 +3477,29 @@ HOW TO OPEN WITH ALL DATA & SAVE AS .PBIX:
 `;
 
       const zip = new JSZip();
-      zip.file("DV_Analytics_Dashboard.pbip", JSON.stringify(pbipRoot, null, 2));
-      zip.file("DV_Analytics_Dashboard.Report/definition.pbir", JSON.stringify(definitionPbir, null, 2));
-      zip.file("DV_Analytics_Dashboard.Report/report.json", JSON.stringify(reportJson, null, 2));
-      zip.file("DV_Analytics_Dashboard.Report/StaticResources/RegisteredResources/DV_Analytics_Theme.json", pbiThemeJson);
-      zip.file("DV_Analytics_Dashboard.SemanticModel/definition.pbism", JSON.stringify(definitionPbism, null, 2));
-      zip.file("DV_Analytics_Dashboard.SemanticModel/model.bim", JSON.stringify(modelBim, null, 2));
-      zip.file("DV_Analytics_PowerBI_Model.xlsx", XLSX.write(wb, { bookType: "xlsx", type: "array" }));
+      zip.file("Leads_Performance_Dashboard.pbip", JSON.stringify(pbipRoot, null, 2));
+      zip.file("Leads_Performance_Dashboard.Report/definition.pbir", JSON.stringify(definitionPbir, null, 2));
+      zip.file("Leads_Performance_Dashboard.Report/report.json", JSON.stringify(reportJson, null, 2));
+      zip.file("Leads_Performance_Dashboard.Report/StaticResources/RegisteredResources/Performance_Suite_Theme.json", pbiThemeJson);
+      zip.file("Leads_Performance_Dashboard.SemanticModel/definition.pbism", JSON.stringify(definitionPbism, null, 2));
+      zip.file("Leads_Performance_Dashboard.SemanticModel/model.bim", JSON.stringify(modelBim, null, 2));
+      zip.file("Leads_Performance_PowerBI_Model.xlsx", XLSX.write(wb, { bookType: "xlsx", type: "array" }));
       zip.file("README_Open_And_Save_As_PBIX.txt", readmeTxt);
 
       const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE" });
-      triggerBlobDownload(blob, `DV_Analytics_PowerBI_Dashboard_PBIP_${stamp}.zip`);
+      triggerBlobDownload(blob, `Leads_Performance_PowerBI_Dashboard_PBIP_${stamp}.zip`);
       document.getElementById("pbiLeadCountLbl").textContent = fmtInt(leads.length);
       document.getElementById("pbiGuideModal").classList.remove("hidden");
       showToast(`Exported 4-page Power BI Project (.pbip -> .pbix) — click Home -> Refresh in Power BI!`);
     } catch (err) {
       console.error("Power BI Export Error:", err);
       showToast("Power BI zip error — downloading Excel model fallback.");
-      XLSX.writeFile(wb, `DV_Analytics_PowerBI_Model_${stamp}.xlsx`);
+      XLSX.writeFile(wb, `Leads_Performance_PowerBI_Model_${stamp}.xlsx`);
     } finally {
       setExportOverlay(false);
     }
   } else {
-    XLSX.writeFile(wb, `DV_Analytics_PowerBI_Model_${stamp}.xlsx`);
+    XLSX.writeFile(wb, `Leads_Performance_PowerBI_Model_${stamp}.xlsx`);
     showToast(`Exported Power BI Excel model (${fmtInt(leads.length)} leads)!`);
   }
 }
@@ -3480,8 +3602,8 @@ async function exportDashboardToPDF(mode = "current") {
     }
 
     const fileName = mode === "all"
-      ? `DV_Analytics_Full_4Page_Dashboard_${stamp}.pdf`
-      : `DV_Analytics_${originalTab}_Dashboard_${stamp}.pdf`;
+      ? `Leads_Performance_Full_4Page_Dashboard_${stamp}.pdf`
+      : `Leads_Performance_${originalTab}_Dashboard_${stamp}.pdf`;
     pdf.save(fileName);
     showToast(mode === "all" ? "Exported all 4 dashboard pages to PDF!" : "Exported current dashboard to PDF!");
   } catch (err) {
