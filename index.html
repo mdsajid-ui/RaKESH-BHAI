@@ -4,8 +4,10 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Digital Marketing &amp; Sales Performance Suite</title>
-<!-- SheetJS In-Browser Excel Processing -->
+<!-- SheetJS In-Browser Excel Reading & Fallback -->
 <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+<!-- ExcelJS for Styled Live-Formula Excel Dashboard Export -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <!-- High-DPI Same-Dashboard PDF Export -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -1546,11 +1548,11 @@ tr.highlight-total {
               <small>Load updated Lead Master &amp; Activity</small>
             </div>
           </button>
-          <button class="sb-io-btn" data-export="excel" title="Export 6-Sheet Excel Report (.xlsx)">
+          <button class="sb-io-btn" data-export="excel" title="Export Interactive Excel Dashboard (.xlsx) with Live Formulas & 4 Charts">
             <span class="sb-tag xls">XLS</span>
             <div class="sb-io-main">
               <b>Export Excel (.xlsx)</b>
-              <small>6-sheet KPIs, tables &amp; filtered leads</small>
+              <small>Live KPI dashboard, 4 charts &amp; data</small>
             </div>
           </button>
           <button class="sb-io-btn" data-export="powerbi" title="Export Same 4-Page Power BI Dashboard (.pbip -> .pbix)">
@@ -2571,200 +2573,834 @@ function setExportOverlay(visible, title = "", msg = "") {
   overlay.classList.toggle("hidden", !visible);
 }
 
-// 1. MULTI-SHEET EXCEL EXPORT (.xlsx)
-function exportToExcel() {
-  if (typeof XLSX === "undefined") {
-    showToast("Excel engine still loading — please try again.");
-    return;
+// 1. EXECUTIVE LIVE-FORMULA EXCEL DASHBOARD EXPORT (.xlsx with Dashboard + 4 Native Excel Charts + 5 Connected Sheets)
+function xmlEsc(s) {
+  return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+}
+
+function buildStrCacheXml(values) {
+  return `<c:strCache><c:ptCount val="${values.length}"/>${values.map((v, i) => `<c:pt idx="${i}"><c:v>${xmlEsc(v)}</c:v></c:pt>`).join("")}</c:strCache>`;
+}
+
+function buildNumCacheXml(values, fmt = "General") {
+  return `<c:numCache><c:formatCode>${xmlEsc(fmt)}</c:formatCode><c:ptCount val="${values.length}"/>${values.map((v, i) => `<c:pt idx="${i}"><c:v>${Number.isFinite(Number(v)) ? Number(v) : 0}</c:v></c:pt>`).join("")}</c:numCache>`;
+}
+
+function buildBarOrLineChartXml(type, title, catFormula, cats, seriesList, barDir = "col") {
+  const isBar = type === "bar";
+  const seriesXml = seriesList.map((s, idx) => `
+    <c:ser>
+      <c:idx val="${idx}"/>
+      <c:order val="${idx}"/>
+      <c:tx><c:v>${xmlEsc(s.name)}</c:v></c:tx>
+      <c:spPr>${isBar
+        ? `<a:solidFill><a:srgbClr val="${s.color}"/></a:solidFill><a:ln><a:noFill/></a:ln>`
+        : `<a:ln w="28575"><a:solidFill><a:srgbClr val="${s.color}"/></a:solidFill></a:ln>`}</c:spPr>
+      ${!isBar ? `<c:marker><c:symbol val="circle"/><c:size val="6"/><c:spPr><a:solidFill><a:srgbClr val="FFAD2F"/></a:solidFill><a:ln w="9525"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:ln></c:spPr></c:marker>` : ""}
+      <c:cat><c:strRef><c:f>${xmlEsc(catFormula)}</c:f>${buildStrCacheXml(cats)}</c:strRef></c:cat>
+      <c:val><c:numRef><c:f>${xmlEsc(s.valFormula)}</c:f>${buildNumCacheXml(s.values, "#,##0")}</c:numRef></c:val>
+    </c:ser>`).join("");
+
+  const plotTypeXml = isBar
+    ? `<c:barChart><c:barDir val="${barDir}"/><c:grouping val="clustered"/><c:varyColors val="0"/>${seriesXml}<c:dLbls><c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls><c:gapWidth val="85"/><c:axId val="111111"/><c:axId val="222222"/></c:barChart>`
+    : `<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>${seriesXml}<c:dLbls><c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls><c:marker val="1"/><c:smooth val="0"/><c:axId val="111111"/><c:axId val="222222"/></c:lineChart>`;
+
+  const catPos = barDir === "bar" ? "l" : "b";
+  const valPos = barDir === "bar" ? "b" : "l";
+  const orientCat = barDir === "bar" ? "maxMin" : "minMax";
+
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <c:roundedCorners val="1"/>
+  <c:chart>
+    <c:title>
+      <c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="1200" b="1"><a:solidFill><a:srgbClr val="0F172A"/></a:solidFill></a:rPr><a:t>${xmlEsc(title)}</a:t></a:r></a:p></c:rich></c:tx>
+      <c:overlay val="0"/>
+    </c:title>
+    <c:autoTitleDeleted val="0"/>
+    <c:plotArea>
+      <c:layout/>
+      ${plotTypeXml}
+      <c:catAx>
+        <c:axId val="111111"/>
+        <c:scaling><c:orientation val="${orientCat}"/></c:scaling>
+        <c:delete val="0"/>
+        <c:axPos val="${catPos}"/>
+        <c:majorTickMark val="none"/>
+        <c:minorTickMark val="none"/>
+        <c:tickLblPos val="nextTo"/>
+        <c:crossAx val="222222"/>
+        <c:crosses val="autoZero"/>
+        <c:auto val="1"/>
+        <c:lblAlgn val="ctr"/>
+        <c:lblOffset val="100"/>
+      </c:catAx>
+      <c:valAx>
+        <c:axId val="222222"/>
+        <c:scaling><c:orientation val="minMax"/></c:scaling>
+        <c:delete val="0"/>
+        <c:axPos val="${valPos}"/>
+        <c:majorGridlines><c:spPr><a:ln w="6350"><a:solidFill><a:srgbClr val="E2E8F0"/></a:solidFill></a:ln></c:spPr></c:majorGridlines>
+        <c:numFmt formatCode="#,##0" sourceLinked="0"/>
+        <c:majorTickMark val="none"/>
+        <c:minorTickMark val="none"/>
+        <c:tickLblPos val="nextTo"/>
+        <c:crossAx val="111111"/>
+        <c:crosses val="autoZero"/>
+        <c:crossBetween val="between"/>
+      </c:valAx>
+    </c:plotArea>
+    <c:legend><c:legendPos val="t"/><c:overlay val="0"/></c:legend>
+    <c:plotVisOnly val="1"/>
+  </c:chart>
+  <c:spPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln w="12700"><a:solidFill><a:srgbClr val="CBD5E1"/></a:solidFill></a:ln></c:spPr>
+</c:chartSpace>`;
+}
+
+function buildDoughnutChartXml(title, catFormula, cats, valFormula, values, colors) {
+  const dPts = cats.map((_, i) => `<c:dPt><c:idx val="${i}"/><c:spPr><a:solidFill><a:srgbClr val="${colors[i % colors.length]}"/></a:solidFill><a:ln w="12700"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:ln></c:spPr></c:dPt>`).join("");
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <c:roundedCorners val="1"/>
+  <c:chart>
+    <c:title>
+      <c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="1200" b="1"><a:solidFill><a:srgbClr val="0F172A"/></a:solidFill></a:rPr><a:t>${xmlEsc(title)}</a:t></a:r></a:p></c:rich></c:tx>
+      <c:overlay val="0"/>
+    </c:title>
+    <c:autoTitleDeleted val="0"/>
+    <c:plotArea>
+      <c:layout/>
+      <c:doughnutChart>
+        <c:varyColors val="1"/>
+        <c:ser>
+          <c:idx val="0"/>
+          <c:order val="0"/>
+          <c:tx><c:v>Leads</c:v></c:tx>
+          ${dPts}
+          <c:cat><c:strRef><c:f>${xmlEsc(catFormula)}</c:f>${buildStrCacheXml(cats)}</c:strRef></c:cat>
+          <c:val><c:numRef><c:f>${xmlEsc(valFormula)}</c:f>${buildNumCacheXml(values, "#,##0")}</c:numRef></c:val>
+        </c:ser>
+        <c:dLbls><c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="1"/><c:showSerName val="0"/><c:showPercent val="1"/><c:showBubbleSize val="0"/></c:dLbls>
+        <c:firstSliceAng val="0"/>
+        <c:holeSize val="52"/>
+      </c:doughnutChart>
+    </c:plotArea>
+    <c:legend><c:legendPos val="r"/><c:overlay val="0"/></c:legend>
+    <c:plotVisOnly val="1"/>
+  </c:chart>
+  <c:spPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln w="12700"><a:solidFill><a:srgbClr val="CBD5E1"/></a:solidFill></a:ln></c:spPr>
+</c:chartSpace>`;
+}
+
+async function injectChartsIntoXlsx(xlsxBuffer, chartSpecs) {
+  if (typeof JSZip === "undefined" || !chartSpecs.length) return xlsxBuffer;
+  const zip = await JSZip.loadAsync(xlsxBuffer);
+
+  // 1. Add chart XML files
+  chartSpecs.forEach((ch, idx) => {
+    zip.file(`xl/charts/chart${idx + 1}.xml`, ch.xml);
+  });
+
+  // 2. Add drawing1.xml + drawing1.xml.rels
+  const anchorsXml = chartSpecs.map((ch, idx) => `
+  <xdr:twoCellAnchor>
+    <xdr:from><xdr:col>${ch.fromCol}</xdr:col><xdr:colOff>95250</xdr:colOff><xdr:row>${ch.fromRow}</xdr:row><xdr:rowOff>47625</xdr:rowOff></xdr:from>
+    <xdr:to><xdr:col>${ch.toCol}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${ch.toRow}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>
+    <xdr:graphicFrame macro="">
+      <xdr:nvGraphicFramePr>
+        <xdr:cNvPr id="${idx + 2}" name="Chart ${idx + 1}"/>
+        <xdr:cNvGraphicFramePr/>
+      </xdr:nvGraphicFramePr>
+      <xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>
+      <a:graphic>
+        <a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart">
+          <c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rId${idx + 1}"/>
+        </a:graphicData>
+      </a:graphic>
+    </xdr:graphicFrame>
+    <xdr:clientData/>
+  </xdr:twoCellAnchor>`).join("");
+
+  const drawingXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">${anchorsXml}
+</xdr:wsDr>`;
+  zip.file("xl/drawings/drawing1.xml", drawingXml);
+
+  const drawingRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${chartSpecs.map((_, idx) => `<Relationship Id="rId${idx + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart${idx + 1}.xml"/>`).join("")}</Relationships>`;
+  zip.file("xl/drawings/_rels/drawing1.xml.rels", drawingRelsXml);
+
+  // 3. Link drawing1.xml to sheet1.xml (Dashboard)
+  const sheet1Path = "xl/worksheets/sheet1.xml";
+  let sheet1Xml = await zip.file(sheet1Path).async("string");
+  if (!sheet1Xml.includes('xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"')) {
+    sheet1Xml = sheet1Xml.replace("<worksheet ", '<worksheet xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ');
   }
+  const drawingTag = '<drawing r:id="rIdChartDrawing"/>';
+  if (sheet1Xml.includes("<tableParts")) {
+    sheet1Xml = sheet1Xml.replace("<tableParts", `${drawingTag}<tableParts`);
+  } else if (sheet1Xml.includes("<extLst")) {
+    sheet1Xml = sheet1Xml.replace("<extLst", `${drawingTag}<extLst`);
+  } else {
+    sheet1Xml = sheet1Xml.replace("</worksheet>", `${drawingTag}</worksheet>`);
+  }
+  zip.file(sheet1Path, sheet1Xml);
+
+  // 4. Add/update xl/worksheets/_rels/sheet1.xml.rels
+  const sheet1RelsPath = "xl/worksheets/_rels/sheet1.xml.rels";
+  const relEntry = '<Relationship Id="rIdChartDrawing" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/>';
+  if (zip.file(sheet1RelsPath)) {
+    let relsXml = await zip.file(sheet1RelsPath).async("string");
+    relsXml = relsXml.replace("</Relationships>", `${relEntry}</Relationships>`);
+    zip.file(sheet1RelsPath, relsXml);
+  } else {
+    zip.file(sheet1RelsPath, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${relEntry}</Relationships>`);
+  }
+
+  // 5. Register Overrides in [Content_Types].xml
+  let ctXml = await zip.file("[Content_Types].xml").async("string");
+  const overrides = [
+    '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>',
+    ...chartSpecs.map((_, idx) => `<Override PartName="/xl/charts/chart${idx + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>`)
+  ].join("");
+  ctXml = ctXml.replace("</Types>", `${overrides}</Types>`);
+  zip.file("[Content_Types].xml", ctXml);
+
+  return await zip.generateAsync({ type: "arraybuffer", compression: "DEFLATE" });
+}
+
+async function exportToExcel() {
   const leads = getFilteredLeads();
   const m = computeMetrics(leads);
   const stamp = new Date().toISOString().slice(0, 10);
-  const wb = XLSX.utils.book_new();
 
-  // Sheet 1: Executive Summary
-  const summaryAoa = [
-    ["Digital Marketing & Sales Performance Suite"],
-    ["Exported On", new Date().toLocaleString()],
-    ["Active Filters", getActiveFilterText()],
-    [],
-    ["TOP EXECUTIVE KPIs", "Value", "Notes"],
-    ["Unique Leads", m.uniqueLeads, "100.0% Filtered Pool"],
-    ["Actioned Leads", m.actionedLeads, fmtPct(m.leadCoverage) + " Lead Coverage"],
-    ["Pending Leads", m.pendingLeads, fmtPct(100 - m.leadCoverage) + " Unactioned"],
-    ["Total Actions", m.totalActions, m.avgActionsPerLead.toFixed(2) + " Avg Actions / Lead"],
-    ["Connected Calls", m.connectedCalls, fmtPct(m.callConnRate) + " Call Connection Rate"],
-    ["Unique Connected Leads", m.uniqueConnected, fmtPct(m.uniqueLeads ? m.uniqueConnected / m.uniqueLeads * 100 : 0) + " of Unique Leads"],
-    ["Interested Leads", m.interestedLeads, "Active Warm Pipeline"],
-    ["Offered Leads", m.offeredLeads, fmtPct(m.offerConvRate, 2) + " Lead-to-Offer Conversion"],
-    ["Avg First Action Time (Hrs)", Number(m.avgFirstHrs.toFixed(2)), "Creation to 1st Call"],
-    ["Avg Follow-up Interval (Days)", Number(m.avgFuDays.toFixed(2)), "Between Call Attempts"],
-    ["Avg Time to Offer (Days)", Number(m.avgTtoDays.toFixed(2)), "Lead Creation to Offer"],
-    ["Follow-up Coverage (%)", Number(m.fuCoverage.toFixed(2)), fmtInt(m.multiAct) + " Multi-Action Leads"],
-    [],
-    ["CONVERSION FUNNEL STAGE", "Leads", "% of Unique Leads"],
-    ["Leads Generated", m.uniqueLeads, 100],
-    ["Actioned Leads", m.actionedLeads, Number((m.uniqueLeads ? m.actionedLeads / m.uniqueLeads * 100 : 0).toFixed(2))],
-    ["Connected Leads", m.uniqueConnected, Number((m.uniqueLeads ? m.uniqueConnected / m.uniqueLeads * 100 : 0).toFixed(2))],
-    ["Interested Leads", m.interestedLeads, Number((m.uniqueLeads ? m.interestedLeads / m.uniqueLeads * 100 : 0).toFixed(2))],
-    ["Offered Leads", m.offeredLeads, Number(m.offerConvRate.toFixed(2))],
-    [],
-    ["FIRST ACTION SLA BUCKET", "Actioned Leads", "% of Actioned"],
-    ...Object.entries(m.slaBuckets).map(([k, v]) => [k, v, Number((m.actionedLeads ? v / m.actionedLeads * 100 : 0).toFixed(2))]),
-    [],
-    ["CALL STATUS BREAKDOWN", "Calls", "% of Total Actions"],
-    ["DNC (Did Not Connect)", m.dnc, Number((m.totalActions ? m.dnc / m.totalActions * 100 : 0).toFixed(2))],
-    ["PDE (Positive Discussion)", m.pde, Number((m.totalActions ? m.pde / m.totalActions * 100 : 0).toFixed(2))],
-    ["CNC (Could Not Connect)", m.cnc, Number((m.totalActions ? m.cnc / m.totalActions * 100 : 0).toFixed(2))],
-    ["CBL (Call Back Later)", m.cbl, Number((m.totalActions ? m.cbl / m.totalActions * 100 : 0).toFixed(2))]
-  ];
-  const wsSummary = XLSX.utils.aoa_to_sheet(summaryAoa);
-  autoFitSheet(wsSummary, summaryAoa);
-  XLSX.utils.book_append_sheet(wb, wsSummary, "Executive_Summary");
+  // Fallback to SheetJS if ExcelJS CDN is unavailable
+  if (typeof ExcelJS === "undefined") {
+    if (typeof XLSX === "undefined") {
+      showToast("Excel engine still loading — please try again.");
+      return;
+    }
+    const wbFallback = XLSX.utils.book_new();
+    const rows = leads.map(r => ({
+      LEAD_ID: r[0], CREATE_MONTH: r[1], LEAD_SOURCE: r[2], AGE: r[3], EXPERIENCE_YRS: r[4],
+      QUALIFICATION: r[5], LOCATION: r[6], PROGRAM: r[7], MANAGER: r[8], LCE: r[9],
+      TOTAL_ACTIONS: r[10], CONNECTED_CALLS: r[11], UNIQUE_CONNECTED: r[12] ? "Yes" : "No",
+      OFFERED: r[13] ? "Yes" : "No", LATEST_STATUS: r[14], FIRST_ACTION_HRS: r[15], TIME_TO_OFFER_DAYS: r[18]
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{ LEAD_ID: "No matching leads" }]);
+    autoFitSheet(ws, rows.length ? rows : [{ LEAD_ID: "No matching leads" }]);
+    XLSX.utils.book_append_sheet(wbFallback, ws, "Filtered_Leads");
+    XLSX.writeFile(wbFallback, `Leads_Performance_Dashboard_Export_${stamp}.xlsx`);
+    showToast(`Exported ${fmtInt(leads.length)} leads to Excel!`);
+    return;
+  }
 
-  // Sheet 2: Source Performance
-  const srcOrder = [...new Set(["Meta", "Naukri", "Google", "Elementary", "Manual", "Others", ...Object.keys(m.bySource)])];
-  const srcRows = srcOrder.filter(s => m.bySource[s]).map(s => {
-    const g = m.bySource[s];
-    return {
-      Lead_Source: s,
-      Unique_Leads: g.leads,
-      Actioned_Leads: g.actioned,
-      Coverage_Pct: Number((g.leads ? g.actioned / g.leads * 100 : 0).toFixed(2)),
-      Unique_Connected: g.connected,
-      Offered_Leads: g.offers,
-      Offer_Conv_Pct: Number((g.leads ? g.offers / g.leads * 100 : 0).toFixed(2)),
-      Total_Actions: g.actions,
-      Avg_First_Action_Hrs: Number((g.firstHrsCnt ? g.firstHrsSum / g.firstHrsCnt : 0).toFixed(2))
+  try {
+    setExportOverlay(true, "Building Interactive Excel Dashboard…", "Creating KPI cards, live Excel formulas, native charts & data sheets");
+    await new Promise(r => setTimeout(r, 40));
+
+    const wb = new ExcelJS.Workbook();
+    wb.creator = "Digital Marketing & Sales Performance Suite";
+    wb.created = new Date();
+    wb.calcProperties.fullCalcOnLoad = true;
+
+    const L = Math.max(2, leads.length + 1);
+    const FL = "Filtered_Leads";
+
+    // Styling Palette
+    const NAVY = "FF081220";
+    const NAVY2 = "FF0F2347";
+    const SLATE_HDR = "FF1E3A5F";
+    const ZEBRA = "FFF8FAFC";
+    const TOTAL_BG = "FFDCFCE7";
+    const CARD_BG = "FF0D1D36";
+    const WHITE = "FFFFFFFF";
+    const TEXT_DARK = "FF0F172A";
+    const MUTED_LT = "FF94A3B8";
+    const BORDER_CLR = "FFCBD5E1";
+    const thinBorder = {
+      top: { style: "thin", color: { argb: BORDER_CLR } },
+      bottom: { style: "thin", color: { argb: BORDER_CLR } },
+      left: { style: "thin", color: { argb: BORDER_CLR } },
+      right: { style: "thin", color: { argb: BORDER_CLR } }
     };
-  });
-  srcRows.push({
-    Lead_Source: "TOTAL",
-    Unique_Leads: m.uniqueLeads,
-    Actioned_Leads: m.actionedLeads,
-    Coverage_Pct: Number(m.leadCoverage.toFixed(2)),
-    Unique_Connected: m.uniqueConnected,
-    Offered_Leads: m.offeredLeads,
-    Offer_Conv_Pct: Number(m.offerConvRate.toFixed(2)),
-    Total_Actions: m.totalActions,
-    Avg_First_Action_Hrs: Number(m.avgFirstHrs.toFixed(2))
-  });
-  const wsSource = XLSX.utils.json_to_sheet(srcRows);
-  autoFitSheet(wsSource, srcRows);
-  XLSX.utils.book_append_sheet(wb, wsSource, "Source_Performance");
 
-  // Sheet 3: Team Performance (Managers + LCEs)
-  const teamAoa = [
-    ["MANAGER-WISE PERFORMANCE"],
-    ["Manager", "Assigned Leads", "Actioned Leads", "Coverage %", "Unique Connected", "Offers", "Offer Conv %", "Avg 1st Action (Hrs)", "Avg Follow-up (Days)"],
-    ...Object.keys(m.byManager).sort().map(k => {
+    const styleTableHeader = (ws, rowIdx, startCol, endCol) => {
+      const row = ws.getRow(rowIdx);
+      row.height = 24;
+      for (let c = startCol; c <= endCol; c++) {
+        const cell = row.getCell(c);
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: SLATE_HDR } };
+        cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: WHITE } };
+        cell.alignment = { vertical: "middle", horizontal: c === startCol ? "left" : "right" };
+        cell.border = thinBorder;
+      }
+    };
+
+    const styleSectionBar = (ws, rowIdx, startCol, endCol, title) => {
+      ws.mergeCells(rowIdx, startCol, rowIdx, endCol);
+      const cell = ws.getCell(rowIdx, startCol);
+      cell.value = title;
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: NAVY2 } };
+      cell.font = { name: "Calibri", size: 11, bold: true, color: { argb: WHITE } };
+      cell.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+      ws.getRow(rowIdx).height = 24;
+    };
+
+    const styleDataRow = (ws, rowIdx, startCol, endCol, zebra = false, isTotal = false) => {
+      const row = ws.getRow(rowIdx);
+      row.height = 20;
+      for (let c = startCol; c <= endCol; c++) {
+        const cell = row.getCell(c);
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: isTotal ? TOTAL_BG : (zebra ? ZEBRA : WHITE) } };
+        cell.font = { name: "Calibri", size: 10, bold: isTotal || c === startCol, color: { argb: TEXT_DARK } };
+        cell.alignment = { vertical: "middle", horizontal: c === startCol ? "left" : "right" };
+        cell.border = thinBorder;
+      }
+    };
+
+    // =========================================================================
+    // SHEET 1: INTERACTIVE EXECUTIVE DASHBOARD (100% CONNECTED VIA LIVE FORMULAS)
+    // =========================================================================
+    const wsDash = wb.addWorksheet("Dashboard", {
+      properties: { tabColor: { argb: "FF1682FF" } },
+      views: [{ showGridLines: false }]
+    });
+
+    wsDash.columns = [
+      { width: 20 }, { width: 13 }, { width: 13 }, { width: 13 }, { width: 13 },
+      { width: 19 }, { width: 13 }, { width: 12 }, { width: 16 }, { width: 12 },
+      { width: 18 }, { width: 12 }, { width: 13 }, { width: 13 }
+    ];
+
+    // Title Banner
+    wsDash.mergeCells("A1:N1");
+    wsDash.getRow(1).height = 34;
+    const tCell = wsDash.getCell("A1");
+    tCell.value = "DIGITAL MARKETING & SALES PERFORMANCE DASHBOARD";
+    tCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: NAVY } };
+    tCell.font = { name: "Calibri", size: 17, bold: true, color: { argb: WHITE } };
+    tCell.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+
+    wsDash.mergeCells("A2:N2");
+    wsDash.getRow(2).height = 20;
+    const subCell = wsDash.getCell("A2");
+    subCell.value = `Live Formula-Connected Executive Workbook  •  ${getActiveFilterText()}  •  Exported: ${new Date().toLocaleString()}`;
+    subCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: NAVY } };
+    subCell.font = { name: "Calibri", size: 9.5, italic: true, color: { argb: "FF9FB4CF" } };
+    subCell.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+    for (let c = 1; c <= 14; c++) {
+      wsDash.getCell(2, c).border = { bottom: { style: "medium", color: { argb: "FFFF6B00" } } };
+    }
+    wsDash.getRow(3).height = 10;
+
+    // Helper for Styled Live-Formula KPI Cards
+    const addKpiCard = (r1, c1, c2, accentHex, title, formula, result, numFmt, subFormulaOrText, subResult, subFmt, subColor = "FF15DDA0") => {
+      wsDash.mergeCells(r1, c1, r1, c2);
+      wsDash.mergeCells(r1 + 1, c1, r1 + 1, c2);
+      wsDash.mergeCells(r1 + 2, c1, r1 + 2, c2);
+      const lbl = wsDash.getCell(r1, c1);
+      lbl.value = title;
+      lbl.font = { name: "Calibri", size: 9, bold: true, color: { argb: MUTED_LT } };
+      lbl.alignment = { vertical: "bottom", horizontal: "left", indent: 1 };
+
+      const val = wsDash.getCell(r1 + 1, c1);
+      val.value = { formula, result };
+      val.numFmt = numFmt;
+      val.font = { name: "Calibri", size: 19, bold: true, color: { argb: WHITE } };
+      val.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+
+      const sub = wsDash.getCell(r1 + 2, c1);
+      if (typeof subFormulaOrText === "object" && subFormulaOrText.formula) {
+        sub.value = { formula: subFormulaOrText.formula, result: subResult };
+        if (subFmt) sub.numFmt = subFmt;
+      } else {
+        sub.value = subFormulaOrText;
+      }
+      sub.font = { name: "Calibri", size: 9.5, bold: true, color: { argb: subColor } };
+      sub.alignment = { vertical: "top", horizontal: "left", indent: 1 };
+
+      for (let r = r1; r <= r1 + 2; r++) {
+        for (let c = c1; c <= c2; c++) {
+          const cell = wsDash.getCell(r, c);
+          cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: CARD_BG } };
+          cell.border = {
+            top: r === r1 ? { style: "thick", color: { argb: accentHex } } : undefined,
+            bottom: r === r1 + 2 ? { style: "thin", color: { argb: "FF164C7D" } } : undefined,
+            left: c === c1 ? { style: "thin", color: { argb: "FF164C7D" } } : undefined,
+            right: c === c2 ? { style: "thin", color: { argb: "FF164C7D" } } : undefined
+          };
+        }
+      }
+    };
+
+    // Row 4-6: Top 5 KPI Cards (100% Connected to Filtered_Leads)
+    wsDash.getRow(4).height = 18;
+    wsDash.getRow(5).height = 28;
+    wsDash.getRow(6).height = 18;
+    addKpiCard(4, 1, 2, "FF2587FF", "UNIQUE LEADS", `COUNTA(${FL}!$A$2:$A$${L})`, m.uniqueLeads, "#,##0", "100.0% Filtered Pool");
+    addKpiCard(4, 4, 5, "FF15DDA0", "ACTIONED LEADS", `COUNTIF(${FL}!$M$2:$M$${L},">0")`, m.actionedLeads, "#,##0", { formula: "IFERROR(D5/A5,0)" }, m.leadCoverage / 100, '0.0%" Coverage"');
+    addKpiCard(4, 7, 8, "FFFF4F7C", "PENDING LEADS", `COUNTIF(${FL}!$M$2:$M$${L},0)`, m.pendingLeads, "#,##0", { formula: "IFERROR(G5/A5,0)" }, (100 - m.leadCoverage) / 100, '0.0%" Unactioned"', "FFFF6B8A");
+    addKpiCard(4, 10, 11, "FF844CFF", "TOTAL ACTIONS", `SUM(${FL}!$M$2:$M$${L})`, m.totalActions, "#,##0", { formula: "IFERROR(J5/A5,0)" }, m.avgActionsPerLead, '0.00" Actions/Lead"');
+    addKpiCard(4, 13, 14, "FF16CFD4", "OFFERED LEADS", `COUNTIF(${FL}!$P$2:$P$${L},"Yes")`, m.offeredLeads, "#,##0", { formula: "IFERROR(M5/A5,0)" }, m.offerConvRate / 100, '0.00%" Offer Conv."');
+
+    wsDash.getRow(7).height = 10;
+
+    // Row 8-10: 4 Sub-Metric KPI Cards (100% Connected to Filtered_Leads)
+    wsDash.getRow(8).height = 18;
+    wsDash.getRow(9).height = 25;
+    wsDash.getRow(10).height = 18;
+    addKpiCard(8, 1, 3, "FF2587FF", "CALL CONNECTION RATE", `IFERROR(SUM(${FL}!$N$2:$N$${L})/SUM(${FL}!$M$2:$M$${L}),0)`, m.callConnRate / 100, "0.0%", { formula: `SUM(${FL}!$N$2:$N$${L})` }, m.connectedCalls, '#,##0" Connected Calls"');
+    addKpiCard(8, 5, 7, "FF15DDA0", "UNIQUE CONNECTED LEADS", `COUNTIF(${FL}!$O$2:$O$${L},"Yes")`, m.uniqueConnected, "#,##0", { formula: "IFERROR(E9/A5,0)" }, m.uniqueLeads ? m.uniqueConnected / m.uniqueLeads : 0, '0.0%" of Unique Leads"');
+    addKpiCard(8, 9, 11, "FFFFAD2F", "INTERESTED LEADS", `COUNTIF(${FL}!$Q$2:$Q$${L},"Interested")`, m.interestedLeads, "#,##0", { formula: "IFERROR(I9/A5,0)" }, m.uniqueLeads ? m.interestedLeads / m.uniqueLeads : 0, '0.0%" Warm Interest"');
+    addKpiCard(8, 13, 14, "FF844CFF", "AVG 1ST ACTION SLA", `IFERROR(AVERAGE(${FL}!$R$2:$R$${L}),0)`, Number(m.avgFirstHrs.toFixed(1)), '0.0" hrs"', { formula: `IFERROR(SUM(${FL}!$T$2:$T$${L})/SUM(${FL}!$U$2:$U$${L}),0)` }, Number(m.avgFuDays.toFixed(2)), '0.00"d Follow-up"');
+
+    wsDash.getRow(11).height = 12;
+
+    // Row 12-20 Left (A..G): LEAD SOURCE PERFORMANCE (Live Formulas)
+    styleSectionBar(wsDash, 12, 1, 7, "LEAD SOURCE PERFORMANCE (LIVE FORMULAS)");
+    ["Lead Source", "Leads", "Actioned", "Coverage %", "Connected", "Offers", "Conv. %"].forEach((h, i) => {
+      wsDash.getCell(13, 1 + i).value = h;
+    });
+    styleTableHeader(wsDash, 13, 1, 7);
+
+    const dashSources = ["Meta", "Naukri", "Google", "Elementary", "Manual", "Others"];
+    dashSources.forEach((src, i) => {
+      const r = 14 + i;
+      const g = m.bySource[src] || { leads: 0, actioned: 0, connected: 0, offers: 0 };
+      wsDash.getCell(r, 1).value = src;
+      wsDash.getCell(r, 2).value = { formula: `COUNTIF(${FL}!$C$2:$C$${L},A${r})`, result: g.leads };
+      wsDash.getCell(r, 3).value = { formula: `COUNTIFS(${FL}!$C$2:$C$${L},A${r},${FL}!$M$2:$M$${L},">0")`, result: g.actioned };
+      wsDash.getCell(r, 4).value = { formula: `IFERROR(C${r}/B${r},0)`, result: g.leads ? g.actioned / g.leads : 0 };
+      wsDash.getCell(r, 5).value = { formula: `COUNTIFS(${FL}!$C$2:$C$${L},A${r},${FL}!$O$2:$O$${L},"Yes")`, result: g.connected };
+      wsDash.getCell(r, 6).value = { formula: `COUNTIFS(${FL}!$C$2:$C$${L},A${r},${FL}!$P$2:$P$${L},"Yes")`, result: g.offers };
+      wsDash.getCell(r, 7).value = { formula: `IFERROR(F${r}/B${r},0)`, result: g.leads ? g.offers / g.leads : 0 };
+      wsDash.getCell(r, 2).numFmt = "#,##0";
+      wsDash.getCell(r, 3).numFmt = "#,##0";
+      wsDash.getCell(r, 4).numFmt = "0.0%";
+      wsDash.getCell(r, 5).numFmt = "#,##0";
+      wsDash.getCell(r, 6).numFmt = "#,##0";
+      wsDash.getCell(r, 7).numFmt = "0.00%";
+      styleDataRow(wsDash, r, 1, 7, i % 2 === 1, false);
+    });
+    wsDash.getCell(20, 1).value = "TOTAL";
+    wsDash.getCell(20, 2).value = { formula: "SUM(B14:B19)", result: m.uniqueLeads };
+    wsDash.getCell(20, 3).value = { formula: "SUM(C14:C19)", result: m.actionedLeads };
+    wsDash.getCell(20, 4).value = { formula: "IFERROR(C20/B20,0)", result: m.leadCoverage / 100 };
+    wsDash.getCell(20, 5).value = { formula: "SUM(E14:E19)", result: m.uniqueConnected };
+    wsDash.getCell(20, 6).value = { formula: "SUM(F14:F19)", result: m.offeredLeads };
+    wsDash.getCell(20, 7).value = { formula: "IFERROR(F20/B20,0)", result: m.offerConvRate / 100 };
+    [2, 3, 5, 6].forEach(c => wsDash.getCell(20, c).numFmt = "#,##0");
+    wsDash.getCell(20, 4).numFmt = "0.0%";
+    wsDash.getCell(20, 7).numFmt = "0.00%";
+    styleDataRow(wsDash, 20, 1, 7, false, true);
+
+    // Row 12-17 Right (I..N): PROGRAM SPLIT (Live Formulas)
+    styleSectionBar(wsDash, 12, 9, 14, "LEADS BY PROGRAM (LIVE FORMULAS)");
+    ["Program", "Leads", "Share %", "Actioned", "Offers", "Conv. %"].forEach((h, i) => {
+      wsDash.getCell(13, 9 + i).value = h;
+    });
+    styleTableHeader(wsDash, 13, 9, 14);
+
+    const dashProgs = ["APIDS", "APIDA", "AI FDE"];
+    dashProgs.forEach((prog, i) => {
+      const r = 14 + i;
+      const g = m.byProgram[prog] || { leads: 0, actioned: 0, offers: 0 };
+      wsDash.getCell(r, 9).value = prog;
+      wsDash.getCell(r, 10).value = { formula: `COUNTIF(${FL}!$J$2:$J$${L},I${r})`, result: g.leads };
+      wsDash.getCell(r, 11).value = { formula: `IFERROR(J${r}/$A$5,0)`, result: m.uniqueLeads ? g.leads / m.uniqueLeads : 0 };
+      wsDash.getCell(r, 12).value = { formula: `COUNTIFS(${FL}!$J$2:$J$${L},I${r},${FL}!$M$2:$M$${L},">0")`, result: g.actioned };
+      wsDash.getCell(r, 13).value = { formula: `COUNTIFS(${FL}!$J$2:$J$${L},I${r},${FL}!$P$2:$P$${L},"Yes")`, result: g.offers };
+      wsDash.getCell(r, 14).value = { formula: `IFERROR(M${r}/J${r},0)`, result: g.leads ? g.offers / g.leads : 0 };
+      wsDash.getCell(r, 10).numFmt = "#,##0";
+      wsDash.getCell(r, 11).numFmt = "0.0%";
+      wsDash.getCell(r, 12).numFmt = "#,##0";
+      wsDash.getCell(r, 13).numFmt = "#,##0";
+      wsDash.getCell(r, 14).numFmt = "0.00%";
+      styleDataRow(wsDash, r, 9, 14, i % 2 === 1, false);
+    });
+    wsDash.getCell(17, 9).value = "TOTAL";
+    wsDash.getCell(17, 10).value = { formula: "SUM(J14:J16)", result: m.uniqueLeads };
+    wsDash.getCell(17, 11).value = { formula: "IFERROR(J17/$A$5,0)", result: m.uniqueLeads ? 1 : 0 };
+    wsDash.getCell(17, 12).value = { formula: "SUM(L14:L16)", result: m.actionedLeads };
+    wsDash.getCell(17, 13).value = { formula: "SUM(M14:M16)", result: m.offeredLeads };
+    wsDash.getCell(17, 14).value = { formula: "IFERROR(M17/J17,0)", result: m.offerConvRate / 100 };
+    [10, 12, 13].forEach(c => wsDash.getCell(17, c).numFmt = "#,##0");
+    wsDash.getCell(17, 11).numFmt = "0.0%";
+    wsDash.getCell(17, 14).numFmt = "0.00%";
+    styleDataRow(wsDash, 17, 9, 14, false, true);
+
+    wsDash.getRow(21).height = 10;
+
+    // Row 22-28 Left (A..D): CONVERSION FUNNEL
+    styleSectionBar(wsDash, 22, 1, 4, "LEAD CONVERSION FUNNEL");
+    ["Funnel Stage", "Leads", "% of Pool", "Step Conv."].forEach((h, i) => wsDash.getCell(23, 1 + i).value = h);
+    styleTableHeader(wsDash, 23, 1, 4);
+
+    const funnelDefs = [
+      ["Leads Generated", "A5", m.uniqueLeads],
+      ["Actioned Leads", "D5", m.actionedLeads],
+      ["Connected Leads", "E9", m.uniqueConnected],
+      ["Interested Leads", "I9", m.interestedLeads],
+      ["Offered Leads", "M5", m.offeredLeads]
+    ];
+    funnelDefs.forEach(([lbl, ref, val], i) => {
+      const r = 24 + i;
+      const prevVal = i === 0 ? val : funnelDefs[i - 1][2];
+      wsDash.getCell(r, 1).value = lbl;
+      wsDash.getCell(r, 2).value = { formula: ref, result: val };
+      wsDash.getCell(r, 3).value = { formula: `IFERROR(B${r}/$B$24,0)`, result: m.uniqueLeads ? val / m.uniqueLeads : 0 };
+      wsDash.getCell(r, 4).value = { formula: i === 0 ? "1" : `IFERROR(B${r}/B${r - 1},0)`, result: i === 0 ? 1 : (prevVal ? val / prevVal : 0) };
+      wsDash.getCell(r, 2).numFmt = "#,##0";
+      wsDash.getCell(r, 3).numFmt = i === 4 ? "0.00%" : "0.0%";
+      wsDash.getCell(r, 4).numFmt = "0.0%";
+      styleDataRow(wsDash, r, 1, 4, i % 2 === 1, i === 4);
+    });
+
+    // Row 22-31 Middle (F..I): FINAL STATUS DISTRIBUTION
+    styleSectionBar(wsDash, 22, 6, 9, "FINAL STATUS DISTRIBUTION");
+    ["Final Status", "Leads", "Share %", "Offers"].forEach((h, i) => wsDash.getCell(23, 6 + i).value = h);
+    styleTableHeader(wsDash, 23, 6, 9);
+
+    const rawStatuses = ["Opportunity", "Interested", "Need Time", "Fee Is High", "Not Interested", "No Disposition", "Not Actioned", "Offered"];
+    const rawStatusCounts = {};
+    leads.forEach(r => { rawStatusCounts[r[14]] = (rawStatusCounts[r[14]] || 0) + 1; });
+    rawStatuses.forEach((st, i) => {
+      const r = 24 + i;
+      const cnt = rawStatusCounts[st] || 0;
+      const offCnt = leads.filter(x => x[14] === st && x[13]).length;
+      wsDash.getCell(r, 6).value = st;
+      wsDash.getCell(r, 7).value = { formula: `COUNTIF(${FL}!$Q$2:$Q$${L},F${r})`, result: cnt };
+      wsDash.getCell(r, 8).value = { formula: `IFERROR(G${r}/$A$5,0)`, result: m.uniqueLeads ? cnt / m.uniqueLeads : 0 };
+      wsDash.getCell(r, 9).value = { formula: `COUNTIFS(${FL}!$Q$2:$Q$${L},F${r},${FL}!$P$2:$P$${L},"Yes")`, result: offCnt };
+      wsDash.getCell(r, 7).numFmt = "#,##0";
+      wsDash.getCell(r, 8).numFmt = "0.0%";
+      wsDash.getCell(r, 9).numFmt = "#,##0";
+      styleDataRow(wsDash, r, 6, 9, i % 2 === 1, false);
+    });
+
+    // Row 22-28 Right (K..N): CALL STATUS BREAKDOWN
+    styleSectionBar(wsDash, 22, 11, 14, "CALL STATUS BREAKDOWN");
+    ["Call Status", "Calls", "Share %", "Avg/Lead"].forEach((h, i) => wsDash.getCell(23, 11 + i).value = h);
+    styleTableHeader(wsDash, 23, 11, 14);
+
+    const callDefs = [
+      ["DNC (No Connect)", "W", m.dnc],
+      ["PDE (Positive)", "X", m.pde],
+      ["CNC (Unreachable)", "Y", m.cnc],
+      ["CBL (Call Back)", "Z", m.cbl]
+    ];
+    callDefs.forEach(([lbl, colLtr, val], i) => {
+      const r = 24 + i;
+      wsDash.getCell(r, 11).value = lbl;
+      wsDash.getCell(r, 12).value = { formula: `SUM(${FL}!$${colLtr}$2:$${colLtr}$${L})`, result: val };
+      wsDash.getCell(r, 13).value = { formula: `IFERROR(L${r}/$J$5,0)`, result: m.totalActions ? val / m.totalActions : 0 };
+      wsDash.getCell(r, 14).value = { formula: `IFERROR(L${r}/$A$5,0)`, result: m.uniqueLeads ? val / m.uniqueLeads : 0 };
+      wsDash.getCell(r, 12).numFmt = "#,##0";
+      wsDash.getCell(r, 13).numFmt = "0.0%";
+      wsDash.getCell(r, 14).numFmt = "0.00";
+      styleDataRow(wsDash, r, 11, 14, i % 2 === 1, false);
+    });
+    wsDash.getCell(28, 11).value = "TOTAL CALLS";
+    wsDash.getCell(28, 12).value = { formula: "SUM(L24:L27)", result: m.dnc + m.pde + m.cnc + m.cbl };
+    wsDash.getCell(28, 13).value = { formula: "IFERROR(L28/$J$5,0)", result: m.totalActions ? (m.dnc + m.pde + m.cnc + m.cbl) / m.totalActions : 0 };
+    wsDash.getCell(28, 14).value = { formula: "IFERROR(L28/$A$5,0)", result: m.uniqueLeads ? (m.dnc + m.pde + m.cnc + m.cbl) / m.uniqueLeads : 0 };
+    wsDash.getCell(28, 12).numFmt = "#,##0";
+    wsDash.getCell(28, 13).numFmt = "0.0%";
+    wsDash.getCell(28, 14).numFmt = "0.00";
+    styleDataRow(wsDash, 28, 11, 14, false, true);
+
+    // =========================================================================
+    // SHEET 2: SOURCE PERFORMANCE (LIVE FORMULAS)
+    // =========================================================================
+    const wsSrc = wb.addWorksheet("Source_Performance", { properties: { tabColor: { argb: "FF2587FF" } } });
+    wsSrc.columns = [
+      { width: 20 }, { width: 14 }, { width: 14 }, { width: 13 }, { width: 14 },
+      { width: 12 }, { width: 13 }, { width: 14 }, { width: 18 }
+    ];
+    styleSectionBar(wsSrc, 1, 1, 9, "LEAD SOURCE PERFORMANCE — LIVE FORMULAS CONNECTED TO FILTERED_LEADS");
+    ["Lead Source", "Unique Leads", "Actioned", "Coverage %", "Connected", "Offers", "Offer Conv %", "Total Actions", "Avg 1st Action (Hrs)"].forEach((h, i) => wsSrc.getCell(3, i + 1).value = h);
+    styleTableHeader(wsSrc, 3, 1, 9);
+
+    const srcList = [...new Set(["Meta", "Naukri", "Google", "Elementary", "Manual", "Others", ...Object.keys(m.bySource)])].filter(s => m.bySource[s]);
+    srcList.forEach((s, i) => {
+      const r = 4 + i;
+      const g = m.bySource[s];
+      wsSrc.getCell(r, 1).value = s;
+      wsSrc.getCell(r, 2).value = { formula: `COUNTIF(${FL}!$C$2:$C$${L},A${r})`, result: g.leads };
+      wsSrc.getCell(r, 3).value = { formula: `COUNTIFS(${FL}!$C$2:$C$${L},A${r},${FL}!$M$2:$M$${L},">0")`, result: g.actioned };
+      wsSrc.getCell(r, 4).value = { formula: `IFERROR(C${r}/B${r},0)`, result: g.leads ? g.actioned / g.leads : 0 };
+      wsSrc.getCell(r, 5).value = { formula: `COUNTIFS(${FL}!$C$2:$C$${L},A${r},${FL}!$O$2:$O$${L},"Yes")`, result: g.connected };
+      wsSrc.getCell(r, 6).value = { formula: `COUNTIFS(${FL}!$C$2:$C$${L},A${r},${FL}!$P$2:$P$${L},"Yes")`, result: g.offers };
+      wsSrc.getCell(r, 7).value = { formula: `IFERROR(F${r}/B${r},0)`, result: g.leads ? g.offers / g.leads : 0 };
+      wsSrc.getCell(r, 8).value = { formula: `SUMIF(${FL}!$C$2:$C$${L},A${r},${FL}!$M$2:$M$${L})`, result: g.actions };
+      wsSrc.getCell(r, 9).value = { formula: `IFERROR(AVERAGEIFS(${FL}!$R$2:$R$${L},${FL}!$C$2:$C$${L},A${r}),0)`, result: g.firstHrsCnt ? g.firstHrsSum / g.firstHrsCnt : 0 };
+      [2, 3, 5, 6, 8].forEach(c => wsSrc.getCell(r, c).numFmt = "#,##0");
+      wsSrc.getCell(r, 4).numFmt = "0.0%";
+      wsSrc.getCell(r, 7).numFmt = "0.00%";
+      wsSrc.getCell(r, 9).numFmt = "0.0";
+      styleDataRow(wsSrc, r, 1, 9, i % 2 === 1, false);
+    });
+    const srcTot = 4 + srcList.length;
+    wsSrc.getCell(srcTot, 1).value = "TOTAL";
+    wsSrc.getCell(srcTot, 2).value = { formula: `SUM(B4:B${srcTot - 1})`, result: m.uniqueLeads };
+    wsSrc.getCell(srcTot, 3).value = { formula: `SUM(C4:C${srcTot - 1})`, result: m.actionedLeads };
+    wsSrc.getCell(srcTot, 4).value = { formula: `IFERROR(C${srcTot}/B${srcTot},0)`, result: m.leadCoverage / 100 };
+    wsSrc.getCell(srcTot, 5).value = { formula: `SUM(E4:E${srcTot - 1})`, result: m.uniqueConnected };
+    wsSrc.getCell(srcTot, 6).value = { formula: `SUM(F4:F${srcTot - 1})`, result: m.offeredLeads };
+    wsSrc.getCell(srcTot, 7).value = { formula: `IFERROR(F${srcTot}/B${srcTot},0)`, result: m.offerConvRate / 100 };
+    wsSrc.getCell(srcTot, 8).value = { formula: `SUM(H4:H${srcTot - 1})`, result: m.totalActions };
+    wsSrc.getCell(srcTot, 9).value = { formula: `IFERROR(AVERAGE(${FL}!$R$2:$R$${L}),0)`, result: m.avgFirstHrs };
+    [2, 3, 5, 6, 8].forEach(c => wsSrc.getCell(srcTot, c).numFmt = "#,##0");
+    wsSrc.getCell(srcTot, 4).numFmt = "0.0%";
+    wsSrc.getCell(srcTot, 7).numFmt = "0.00%";
+    wsSrc.getCell(srcTot, 9).numFmt = "0.0";
+    styleDataRow(wsSrc, srcTot, 1, 9, false, true);
+
+    // =========================================================================
+    // SHEET 3: TEAM PERFORMANCE (MANAGERS + LCEs — LIVE FORMULAS)
+    // =========================================================================
+    const wsTeam = wb.addWorksheet("Team_Performance", { properties: { tabColor: { argb: "FF15DDA0" } } });
+    wsTeam.columns = [
+      { width: 18 }, { width: 14 }, { width: 14 }, { width: 13 }, { width: 14 },
+      { width: 11 }, { width: 13 }, { width: 17 }, { width: 17 }, { width: 14 }
+    ];
+    styleSectionBar(wsTeam, 1, 1, 10, "MANAGER-WISE SALES PERFORMANCE (LIVE FORMULAS)");
+    ["Manager", "Assigned", "Actioned", "Coverage %", "Connected", "Offers", "Offer Conv %", "Avg 1st Action (Hrs)", "Avg Follow-up (Days)", "Actions/Lead"].forEach((h, i) => wsTeam.getCell(3, i + 1).value = h);
+    styleTableHeader(wsTeam, 3, 1, 10);
+
+    const mgrList = Object.keys(m.byManager).sort();
+    mgrList.forEach((k, i) => {
+      const r = 4 + i;
       const g = m.byManager[k];
-      return [
-        k, g.leads, g.actioned,
-        Number((g.leads ? g.actioned / g.leads * 100 : 0).toFixed(2)),
-        g.connected, g.offers,
-        Number((g.leads ? g.offers / g.leads * 100 : 0).toFixed(2)),
-        Number((g.firstHrsCnt ? g.firstHrsSum / g.firstHrsCnt : 0).toFixed(2)),
-        Number((g.fuCnt ? g.fuSum / g.fuCnt : 0).toFixed(2))
-      ];
-    }),
-    [],
-    ["LCE-WISE PERFORMANCE"],
-    ["LCE Name", "Assigned Leads", "Actioned Leads", "Coverage %", "Unique Connected", "Offers", "Offer Conv %", "Avg 1st Action (Hrs)", "Avg Follow-up (Days)", "Actions / Lead"],
-    ...Object.keys(m.byLce).sort().map(k => {
+      wsTeam.getCell(r, 1).value = k;
+      wsTeam.getCell(r, 2).value = { formula: `COUNTIF(${FL}!$K$2:$K$${L},A${r})`, result: g.leads };
+      wsTeam.getCell(r, 3).value = { formula: `COUNTIFS(${FL}!$K$2:$K$${L},A${r},${FL}!$M$2:$M$${L},">0")`, result: g.actioned };
+      wsTeam.getCell(r, 4).value = { formula: `IFERROR(C${r}/B${r},0)`, result: g.leads ? g.actioned / g.leads : 0 };
+      wsTeam.getCell(r, 5).value = { formula: `COUNTIFS(${FL}!$K$2:$K$${L},A${r},${FL}!$O$2:$O$${L},"Yes")`, result: g.connected };
+      wsTeam.getCell(r, 6).value = { formula: `COUNTIFS(${FL}!$K$2:$K$${L},A${r},${FL}!$P$2:$P$${L},"Yes")`, result: g.offers };
+      wsTeam.getCell(r, 7).value = { formula: `IFERROR(F${r}/B${r},0)`, result: g.leads ? g.offers / g.leads : 0 };
+      wsTeam.getCell(r, 8).value = { formula: `IFERROR(AVERAGEIFS(${FL}!$R$2:$R$${L},${FL}!$K$2:$K$${L},A${r}),0)`, result: g.firstHrsCnt ? g.firstHrsSum / g.firstHrsCnt : 0 };
+      wsTeam.getCell(r, 9).value = { formula: `IFERROR(SUMIF(${FL}!$K$2:$K$${L},A${r},${FL}!$T$2:$T$${L})/SUMIF(${FL}!$K$2:$K$${L},A${r},${FL}!$U$2:$U$${L}),0)`, result: g.fuCnt ? g.fuSum / g.fuCnt : 0 };
+      wsTeam.getCell(r, 10).value = { formula: `IFERROR(SUMIF(${FL}!$K$2:$K$${L},A${r},${FL}!$M$2:$M$${L})/B${r},0)`, result: g.leads ? g.actions / g.leads : 0 };
+      [2, 3, 5, 6].forEach(c => wsTeam.getCell(r, c).numFmt = "#,##0");
+      wsTeam.getCell(r, 4).numFmt = "0.0%";
+      wsTeam.getCell(r, 7).numFmt = "0.00%";
+      wsTeam.getCell(r, 8).numFmt = "0.0";
+      wsTeam.getCell(r, 9).numFmt = "0.00";
+      wsTeam.getCell(r, 10).numFmt = "0.00";
+      styleDataRow(wsTeam, r, 1, 10, i % 2 === 1, false);
+    });
+
+    const lceStart = 6 + mgrList.length;
+    styleSectionBar(wsTeam, lceStart, 1, 10, "LCE-WISE SALES PERFORMANCE (LIVE FORMULAS)");
+    ["LCE Name", "Assigned", "Actioned", "Coverage %", "Connected", "Offers", "Offer Conv %", "Avg 1st Action (Hrs)", "Avg Follow-up (Days)", "Actions/Lead"].forEach((h, i) => wsTeam.getCell(lceStart + 2, i + 1).value = h);
+    styleTableHeader(wsTeam, lceStart + 2, 1, 10);
+
+    const lceList = Object.keys(m.byLce).sort();
+    lceList.forEach((k, i) => {
+      const r = lceStart + 3 + i;
       const g = m.byLce[k];
-      return [
-        k, g.leads, g.actioned,
-        Number((g.leads ? g.actioned / g.leads * 100 : 0).toFixed(2)),
-        g.connected, g.offers,
-        Number((g.leads ? g.offers / g.leads * 100 : 0).toFixed(2)),
-        Number((g.firstHrsCnt ? g.firstHrsSum / g.firstHrsCnt : 0).toFixed(2)),
-        Number((g.fuCnt ? g.fuSum / g.fuCnt : 0).toFixed(2)),
-        Number((g.leads ? g.actions / g.leads : 0).toFixed(2))
-      ];
-    })
-  ];
-  const wsTeam = XLSX.utils.aoa_to_sheet(teamAoa);
-  autoFitSheet(wsTeam, teamAoa);
-  XLSX.utils.book_append_sheet(wb, wsTeam, "Team_Performance");
+      wsTeam.getCell(r, 1).value = k;
+      wsTeam.getCell(r, 2).value = { formula: `COUNTIF(${FL}!$L$2:$L$${L},A${r})`, result: g.leads };
+      wsTeam.getCell(r, 3).value = { formula: `COUNTIFS(${FL}!$L$2:$L$${L},A${r},${FL}!$M$2:$M$${L},">0")`, result: g.actioned };
+      wsTeam.getCell(r, 4).value = { formula: `IFERROR(C${r}/B${r},0)`, result: g.leads ? g.actioned / g.leads : 0 };
+      wsTeam.getCell(r, 5).value = { formula: `COUNTIFS(${FL}!$L$2:$L$${L},A${r},${FL}!$O$2:$O$${L},"Yes")`, result: g.connected };
+      wsTeam.getCell(r, 6).value = { formula: `COUNTIFS(${FL}!$L$2:$L$${L},A${r},${FL}!$P$2:$P$${L},"Yes")`, result: g.offers };
+      wsTeam.getCell(r, 7).value = { formula: `IFERROR(F${r}/B${r},0)`, result: g.leads ? g.offers / g.leads : 0 };
+      wsTeam.getCell(r, 8).value = { formula: `IFERROR(AVERAGEIFS(${FL}!$R$2:$R$${L},${FL}!$L$2:$L$${L},A${r}),0)`, result: g.firstHrsCnt ? g.firstHrsSum / g.firstHrsCnt : 0 };
+      wsTeam.getCell(r, 9).value = { formula: `IFERROR(SUMIF(${FL}!$L$2:$L$${L},A${r},${FL}!$T$2:$T$${L})/SUMIF(${FL}!$L$2:$L$${L},A${r},${FL}!$U$2:$U$${L}),0)`, result: g.fuCnt ? g.fuSum / g.fuCnt : 0 };
+      wsTeam.getCell(r, 10).value = { formula: `IFERROR(SUMIF(${FL}!$L$2:$L$${L},A${r},${FL}!$M$2:$M$${L})/B${r},0)`, result: g.leads ? g.actions / g.leads : 0 };
+      [2, 3, 5, 6].forEach(c => wsTeam.getCell(r, c).numFmt = "#,##0");
+      wsTeam.getCell(r, 4).numFmt = "0.0%";
+      wsTeam.getCell(r, 7).numFmt = "0.00%";
+      wsTeam.getCell(r, 8).numFmt = "0.0";
+      wsTeam.getCell(r, 9).numFmt = "0.00";
+      wsTeam.getCell(r, 10).numFmt = "0.00";
+      styleDataRow(wsTeam, r, 1, 10, i % 2 === 1, false);
+    });
 
-  // Sheet 4: Monthly Trends
-  const monthRows = Object.keys(m.byMonth).sort().map(mo => {
-    const g = m.byMonth[mo];
-    return {
-      Month: mo,
-      Unique_Leads: g.leads,
-      Actioned_Leads: g.actioned,
-      Unique_Connected: g.connected,
-      Offered_Leads: g.offers,
-      Offer_Conv_Pct: Number((g.leads ? g.offers / g.leads * 100 : 0).toFixed(2)),
-      Total_Actions: g.actions,
-      Avg_First_Action_Hrs: Number((g.firstHrsCnt ? g.firstHrsSum / g.firstHrsCnt : 0).toFixed(2))
+    // =========================================================================
+    // SHEET 4: MONTHLY TRENDS (LIVE FORMULAS — ALSO FEEDS DASHBOARD LINE CHART!)
+    // =========================================================================
+    const wsMonth = wb.addWorksheet("Monthly_Trends", { properties: { tabColor: { argb: "FF844CFF" } } });
+    wsMonth.columns = [
+      { width: 15 }, { width: 14 }, { width: 14 }, { width: 14 },
+      { width: 12 }, { width: 14 }, { width: 14 }, { width: 18 }
+    ];
+    styleSectionBar(wsMonth, 1, 1, 8, "MONTHLY LEADS & ACTION TRENDS (LIVE FORMULAS)");
+    ["Month", "Unique Leads", "Actioned", "Connected", "Offers", "Offer Conv %", "Total Actions", "Avg 1st Action (Hrs)"].forEach((h, i) => wsMonth.getCell(3, i + 1).value = h);
+    styleTableHeader(wsMonth, 3, 1, 8);
+
+    const monthKeys = Object.keys(m.byMonth).sort();
+    monthKeys.forEach((mo, i) => {
+      const r = 4 + i;
+      const g = m.byMonth[mo];
+      wsMonth.getCell(r, 1).value = mo;
+      wsMonth.getCell(r, 2).value = { formula: `COUNTIF(${FL}!$B$2:$B$${L},A${r})`, result: g.leads };
+      wsMonth.getCell(r, 3).value = { formula: `COUNTIFS(${FL}!$B$2:$B$${L},A${r},${FL}!$M$2:$M$${L},">0")`, result: g.actioned };
+      wsMonth.getCell(r, 4).value = { formula: `COUNTIFS(${FL}!$B$2:$B$${L},A${r},${FL}!$O$2:$O$${L},"Yes")`, result: g.connected };
+      wsMonth.getCell(r, 5).value = { formula: `COUNTIFS(${FL}!$B$2:$B$${L},A${r},${FL}!$P$2:$P$${L},"Yes")`, result: g.offers };
+      wsMonth.getCell(r, 6).value = { formula: `IFERROR(E${r}/B${r},0)`, result: g.leads ? g.offers / g.leads : 0 };
+      wsMonth.getCell(r, 7).value = { formula: `SUMIF(${FL}!$B$2:$B$${L},A${r},${FL}!$M$2:$M$${L})`, result: g.actions };
+      wsMonth.getCell(r, 8).value = { formula: `IFERROR(AVERAGEIFS(${FL}!$R$2:$R$${L},${FL}!$B$2:$B$${L},A${r}),0)`, result: g.firstHrsCnt ? g.firstHrsSum / g.firstHrsCnt : 0 };
+      [2, 3, 4, 5, 7].forEach(c => wsMonth.getCell(r, c).numFmt = "#,##0");
+      wsMonth.getCell(r, 6).numFmt = "0.00%";
+      wsMonth.getCell(r, 8).numFmt = "0.0";
+      styleDataRow(wsMonth, r, 1, 8, i % 2 === 1, false);
+    });
+    const mLastRow = Math.max(4, 3 + monthKeys.length);
+
+    // =========================================================================
+    // SHEET 5: DEMOGRAPHICS & SLA BUCKETS (LIVE FORMULAS)
+    // =========================================================================
+    const wsDemo = wb.addWorksheet("Demographics", { properties: { tabColor: { argb: "FFFFAD2F" } } });
+    wsDemo.columns = [{ width: 22 }, { width: 14 }, { width: 13 }, { width: 12 }, { width: 14 }];
+    let dr = 1;
+    const addDemoBlock = (title, colHeader, dataColLetter, entries) => {
+      styleSectionBar(wsDemo, dr, 1, 5, title);
+      dr += 2;
+      [colHeader, "Leads", "Share %", "Offers", "Conv. %"].forEach((h, i) => wsDemo.getCell(dr, i + 1).value = h);
+      styleTableHeader(wsDemo, dr, 1, 5);
+      dr++;
+      entries.forEach(([key, cnt], idx) => {
+        const offCnt = leads.filter(x => {
+          const val = dataColLetter === "E" ? getAgeBucket(x[3]) : dataColLetter === "G" ? getExpBucket(x[4]) : dataColLetter === "S" ? getSlaBucket(x[15]) : x[5];
+          return val === key && x[13];
+        }).length;
+        wsDemo.getCell(dr, 1).value = key;
+        wsDemo.getCell(dr, 2).value = { formula: `COUNTIF(${FL}!$${dataColLetter}$2:$${dataColLetter}$${L},A${dr})`, result: cnt };
+        wsDemo.getCell(dr, 3).value = { formula: `IFERROR(B${dr}/Dashboard!$A$5,0)`, result: m.uniqueLeads ? cnt / m.uniqueLeads : 0 };
+        wsDemo.getCell(dr, 4).value = { formula: `COUNTIFS(${FL}!$${dataColLetter}$2:$${dataColLetter}$${L},A${dr},${FL}!$P$2:$P$${L},"Yes")`, result: offCnt };
+        wsDemo.getCell(dr, 5).value = { formula: `IFERROR(D${dr}/B${dr},0)`, result: cnt ? offCnt / cnt : 0 };
+        wsDemo.getCell(dr, 2).numFmt = "#,##0";
+        wsDemo.getCell(dr, 3).numFmt = "0.0%";
+        wsDemo.getCell(dr, 4).numFmt = "#,##0";
+        wsDemo.getCell(dr, 5).numFmt = "0.00%";
+        styleDataRow(wsDemo, dr, 1, 5, idx % 2 === 1, false);
+        dr++;
+      });
+      dr += 2;
     };
-  });
-  const wsMonth = XLSX.utils.json_to_sheet(monthRows.length ? monthRows : [{ Month: "No Data" }]);
-  autoFitSheet(wsMonth, monthRows.length ? monthRows : [{ Month: "No Data" }]);
-  XLSX.utils.book_append_sheet(wb, wsMonth, "Monthly_Trends");
+    addDemoBlock("AGE GROUP COHORTS (LIVE FORMULAS)", "Age Group", "E", Object.entries(m.ageBuckets));
+    addDemoBlock("WORK EXPERIENCE COHORTS (LIVE FORMULAS)", "Experience (Yrs)", "G", Object.entries(m.expBuckets));
+    addDemoBlock("HIGHEST QUALIFICATION (LIVE FORMULAS)", "Qualification", "H", Object.entries(m.byQual).sort((a, b) => b[1] - a[1]));
+    addDemoBlock("FIRST ACTION SLA BUCKETS (LIVE FORMULAS)", "SLA Bucket", "S", Object.entries(m.slaBuckets));
 
-  // Sheet 5: Demographics & Programs
-  const demoAoa = [
-    ["PROGRAM BREAKDOWN"],
-    ["Program", "Leads", "Share %", "Offers", "Offer Conv %"],
-    ...Object.keys(m.byProgram).sort().map(p => {
-      const g = m.byProgram[p];
-      return [p, g.leads, Number((m.uniqueLeads ? g.leads / m.uniqueLeads * 100 : 0).toFixed(2)), g.offers, Number((g.leads ? g.offers / g.leads * 100 : 0).toFixed(2))];
-    }),
-    [],
-    ["AGE GROUP COHORTS"],
-    ["Age Group", "Leads", "Share %"],
-    ...Object.entries(m.ageBuckets).map(([k, v]) => [k, v, Number((m.uniqueLeads ? v / m.uniqueLeads * 100 : 0).toFixed(2))]),
-    [],
-    ["WORK EXPERIENCE COHORTS (YEARS)"],
-    ["Experience Bucket", "Leads", "Share %"],
-    ...Object.entries(m.expBuckets).map(([k, v]) => [k, v, Number((m.uniqueLeads ? v / m.uniqueLeads * 100 : 0).toFixed(2))]),
-    [],
-    ["HIGHEST QUALIFICATION"],
-    ["Qualification", "Leads", "Share %"],
-    ...Object.entries(m.byQual).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, v, Number((m.uniqueLeads ? v / m.uniqueLeads * 100 : 0).toFixed(2))])
-  ];
-  const wsDemo = XLSX.utils.aoa_to_sheet(demoAoa);
-  autoFitSheet(wsDemo, demoAoa);
-  XLSX.utils.book_append_sheet(wb, wsDemo, "Demographics");
+    // =========================================================================
+    // SHEET 6: FILTERED_LEADS (MASTER DATA TABLE DRIVING ALL FORMULAS!)
+    // =========================================================================
+    const wsLeads = wb.addWorksheet(FL, {
+      properties: { tabColor: { argb: "FF0D9488" } },
+      views: [{ state: "frozen", ySplit: 1 }]
+    });
+    const leadCols = [
+      { header: "LEAD_ID", key: "id", width: 12 },
+      { header: "CREATE_MONTH", key: "mo", width: 14 },
+      { header: "LEAD_SOURCE", key: "src", width: 14 },
+      { header: "AGE", key: "age", width: 8 },
+      { header: "AGE_GROUP", key: "ageG", width: 12 },
+      { header: "EXPERIENCE_YRS", key: "exp", width: 15 },
+      { header: "EXP_BUCKET", key: "expB", width: 12 },
+      { header: "QUALIFICATION", key: "qual", width: 15 },
+      { header: "LOCATION", key: "loc", width: 12 },
+      { header: "PROGRAM", key: "prog", width: 11 },
+      { header: "MANAGER", key: "mgr", width: 12 },
+      { header: "LCE", key: "lce", width: 12 },
+      { header: "TOTAL_ACTIONS", key: "acts", width: 15 },
+      { header: "CONNECTED_CALLS", key: "connC", width: 16 },
+      { header: "UNIQUE_CONNECTED", key: "uConn", width: 18 },
+      { header: "OFFERED", key: "off", width: 10 },
+      { header: "LATEST_STATUS", key: "st", width: 17 },
+      { header: "FIRST_ACTION_HRS", key: "fh", width: 17 },
+      { header: "SLA_BUCKET", key: "sla", width: 16 },
+      { header: "FOLLOWUP_DAYS_SUM", key: "fuS", width: 19 },
+      { header: "FOLLOWUP_COUNT", key: "fuC", width: 16 },
+      { header: "TIME_TO_OFFER_DAYS", key: "tto", width: 19 },
+      { header: "DNC_CALLS", key: "dnc", width: 11 },
+      { header: "PDE_CALLS", key: "pde", width: 11 },
+      { header: "CNC_CALLS", key: "cnc", width: 11 },
+      { header: "CBL_CALLS", key: "cbl", width: 11 }
+    ];
+    wsLeads.columns = leadCols;
+    styleTableHeader(wsLeads, 1, 1, leadCols.length);
 
-  // Sheet 6: Filtered Leads Raw Data
-  const exportRows = leads.map(r => ({
-    LEAD_ID: r[0],
-    CREATE_MONTH: r[1],
-    LEAD_SOURCE: r[2],
-    AGE: r[3],
-    AGE_GROUP: getAgeBucket(r[3]),
-    EXPERIENCE_YRS: r[4],
-    EXP_BUCKET: getExpBucket(r[4]),
-    QUALIFICATION: r[5],
-    LOCATION: r[6],
-    PROGRAM: r[7],
-    MANAGER: r[8],
-    LCE: r[9],
-    TOTAL_ACTIONS: r[10],
-    CONNECTED_CALLS: r[11],
-    UNIQUE_CONNECTED: r[12] ? "Yes" : "No",
-    OFFERED: r[13] ? "Yes" : "No",
-    LATEST_STATUS: r[14],
-    FIRST_ACTION_HRS: r[15],
-    SLA_BUCKET: getSlaBucket(r[15]),
-    AVG_FOLLOWUP_DAYS: r[17] ? Number((r[16] / r[17]).toFixed(2)) : null,
-    TIME_TO_OFFER_DAYS: r[18],
-    DNC_CALLS: r[19],
-    PDE_CALLS: r[20],
-    CNC_CALLS: r[21],
-    CBL_CALLS: r[22]
-  }));
-  const wsLeads = XLSX.utils.json_to_sheet(exportRows.length ? exportRows : [{ LEAD_ID: "No matching leads" }]);
-  autoFitSheet(wsLeads, exportRows.length ? exportRows : [{ LEAD_ID: "No matching leads" }]);
-  XLSX.utils.book_append_sheet(wb, wsLeads, "Filtered_Leads");
+    leads.forEach(r => {
+      wsLeads.addRow({
+        id: r[0], mo: r[1], src: r[2], age: r[3], ageG: getAgeBucket(r[3]),
+        exp: r[4], expB: getExpBucket(r[4]), qual: r[5], loc: r[6], prog: r[7],
+        mgr: r[8], lce: r[9], acts: r[10], connC: r[11], uConn: r[12] ? "Yes" : "No",
+        off: r[13] ? "Yes" : "No", st: r[14], fh: r[15], sla: getSlaBucket(r[15]),
+        fuS: r[16], fuC: r[17], tto: r[18], dnc: r[19], pde: r[20], cnc: r[21], cbl: r[22]
+      });
+    });
+    wsLeads.autoFilter = { from: "A1", to: `Z${L}` };
 
-  XLSX.writeFile(wb, `Leads_Performance_Dashboard_Export_${stamp}.xlsx`);
-  showToast(`Exported 6-sheet Excel report (${fmtInt(leads.length)} leads)!`);
+    // Build 4 Native Interactive Excel Charts linked to the live formula cells
+    const chartSpecs = [
+      {
+        fromCol: 0, fromRow: 32, toCol: 7, toRow: 49,
+        xml: buildBarOrLineChartXml(
+          "bar",
+          "Leads by Source (Unique vs Actioned)",
+          "Dashboard!$A$14:$A$19",
+          dashSources,
+          [
+            { name: "Leads", color: "2587FF", valFormula: "Dashboard!$B$14:$B$19", values: dashSources.map(s => m.bySource[s]?.leads || 0) },
+            { name: "Actioned", color: "FFAD2F", valFormula: "Dashboard!$C$14:$C$19", values: dashSources.map(s => m.bySource[s]?.actioned || 0) }
+          ],
+          "col"
+        )
+      },
+      {
+        fromCol: 8, fromRow: 32, toCol: 14, toRow: 49,
+        xml: buildDoughnutChartXml(
+          "Leads by Program",
+          "Dashboard!$I$14:$I$16",
+          dashProgs,
+          "Dashboard!$J$14:$J$16",
+          dashProgs.map(p => m.byProgram[p]?.leads || 0),
+          ["2587FF", "FF6B00", "15DDA0"]
+        )
+      },
+      {
+        fromCol: 0, fromRow: 50, toCol: 7, toRow: 67,
+        xml: buildBarOrLineChartXml(
+          "line",
+          "Monthly Leads Trend",
+          `Monthly_Trends!$A$4:$A$${mLastRow}`,
+          monthKeys.length ? monthKeys : ["N/A"],
+          [
+            { name: "Unique Leads", color: "16CFD4", valFormula: `Monthly_Trends!$B$4:$B$${mLastRow}`, values: monthKeys.length ? monthKeys.map(k => m.byMonth[k].leads) : [0] }
+          ]
+        )
+      },
+      {
+        fromCol: 8, fromRow: 50, toCol: 14, toRow: 67,
+        xml: buildBarOrLineChartXml(
+          "bar",
+          "Lead Conversion Funnel",
+          "Dashboard!$A$24:$A$28",
+          funnelDefs.map(f => f[0]),
+          [
+            { name: "Leads", color: "15DDA0", valFormula: "Dashboard!$B$24:$B$28", values: funnelDefs.map(f => f[2]) }
+          ],
+          "bar"
+        )
+      }
+    ];
+
+    const rawBuffer = await wb.xlsx.writeBuffer();
+    const finalBuffer = await injectChartsIntoXlsx(rawBuffer, chartSpecs);
+    const blob = new Blob([finalBuffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    triggerBlobDownload(blob, `Leads_Performance_Dashboard_${stamp}.xlsx`);
+    showToast(`Exported live-formula Excel Dashboard + 4 charts (${fmtInt(leads.length)} leads)!`);
+  } catch (err) {
+    console.error("Excel Dashboard Export Error:", err);
+    showToast("Excel export error: " + (err.message || "please retry"));
+  } finally {
+    setExportOverlay(false);
+  }
 }
 
 // 2. POWER BI DASHBOARD PROJECT EXPORT (.pbip -> 1-click Save As .pbix in Power BI Desktop)
